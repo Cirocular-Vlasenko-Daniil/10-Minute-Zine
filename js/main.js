@@ -39,9 +39,6 @@ const ICONS = {
   // вертикальные — те же значки, повёрнутые на 90° против часовой (заполняются ниже)
   spacer: ['##....##', '#......#', '........', '........', '........', '........', '#......#', '##....##'],
 };
-const rotCCW = (g) => g.map((_, y) => g.map((r) => r[7 - y]).join(''));
-ICONS.vheading = rotCCW(ICONS.heading);
-ICONS.vtext = rotCCW(ICONS.text);
 const pix = (g) => `<svg class="ic" viewBox="0 0 8 8" shape-rendering="crispEdges">${g
   .map((r, y) => [...r].map((c, x) => (c === '#' ? `<rect x="${x}" y="${y}" width="1" height="1"/>` : '')).join('')).join('')}</svg>`;
 const icon = (t) => pix(ICONS[t]);
@@ -255,7 +252,7 @@ function renderCopyBar() {
   const align = b.align || 'left';
   const choices = aligns.map(([v,name]) => `<option value="${v}" ${v === align ? 'selected' : ''}>${tr(name)}</option>`).join('');
   copyBar.innerHTML = `<label class="quick-size"><span>${tr('Кегль')}</span><b class="size-symbol" aria-hidden="true">A ▾</b><select data-quick-size aria-label="${tr('Кегль')}">${sizesHTML}</select></label>
-    <div class="seg sm" role="group" aria-label="${tr('Выключка')}">${controls}</div>
+    <div class="seg sm" ${isVert(b) ? 'data-vert' : ''} role="group" aria-label="${tr('Выключка')}">${controls}</div>
     <label class="quick-align-menu" title="${tr('Выключка')}">${icon(align)}<span aria-hidden="true">▾</span><select data-align-menu aria-label="${tr('Выключка')}">${choices}</select></label>
     <span class="copy-count"></span>`;
 }
@@ -561,7 +558,7 @@ function drawDraft() {
 const buzz = (ms) => { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(ms); };
 
 // ---------- касание: панель действий над выделенным блоком ----------
-const COLOR_TYPES = new Set(['heading', 'vheading', 'text', 'vtext', 'quote', 'table', 'field', 'divider', 'qr']);
+const COLOR_TYPES = new Set(['heading', 'text', 'quote', 'table', 'field', 'divider', 'qr']);
 function placeTbar() {
   const el = canvas.querySelector('.blk.sel'), f = sel();
   if (!el || !f) return;
@@ -620,8 +617,8 @@ function draftRect(type, si, pi, r) {
   return M.canRect(L.page, L.sf, rr) ? rr : M.placeAt(L.page, L.sf, type, w, h, r.x, r.y);
 }
 
-// Плитки меню рядами: заголовки, тексты, служебные — горизонтальный, вертикальный, картинка в каждом ряду
-const MENU_ORDER = ['heading', 'vheading', 'image', 'text', 'vtext', 'imagecap', 'quote', 'table', 'field', 'divider', 'qr'];
+// Порядок инструментов в меню добавления на сенсорном экране.
+const MENU_ORDER = ['heading', 'image', 'text', 'imagecap', 'quote', 'table', 'field', 'divider', 'qr'];
 function openMenu() {
   const d = S.draft, si = d ? d.si : S.side, pi = d ? d.pi : S.page;
   const why = lim(si, pi);
@@ -963,7 +960,7 @@ function fontPick(role, cur) {
 
 // Выключка: пиксельные иконки вместо подписей
 // у вертикальных блоков значки повёрнуты, как сам текст («влево» — строки от низа)
-const isVert = (b) => b.type === 'vheading' || b.type === 'vtext';
+const isVert = (b) => b.orientation === 'vertical';
 const alignUI = (b, opts, label = tr('Выключка')) =>
   `<div class="fld"><label>${label}</label>${seg('data-set-align', opts.map((v) => [v, icon(v)]), b.align || 'left', isVert(b) ? 'data-vert' : '')}</div>`;
 
@@ -1099,6 +1096,8 @@ function resizeTable(b, axis, delta) {
 
 function blockPanel(f) {
   const b = f.block, def = M.BLOCKS[b.type];
+  const rotation = () => `<div class="fld"><label>${tr('Поворот')}</label>${seg('data-set-orientation',
+    [['horizontal',tr('Без поворота')], ['vertical',tr('90° влево')]], b.orientation || 'horizontal')}</div>`;
   const mT = mark('Текст'), mV = mark('Вид'), mC = mark('Цвет');
   const L = pageLayout(S.doc, f.si, f.pi);
   const wOpts = [], hOpts = [];
@@ -1118,23 +1117,16 @@ function blockPanel(f) {
     ${b.asset && assets[b.asset] ? mark('Кадр') + zoomUI(b, S.info[b.id]?.img, `${P('zoom')} data-num`, 'fitImg') : ''}`;
   switch (b.type) {
     case 'heading':
-    case 'vheading':
       body = `${mT}<div class="fld"><label>${tr('Текст')}</label><textarea rows="3" ${P('text')}>${esc(b.text)}</textarea></div>
-        ${mV}<div class="fld"><label>${tr('Размер')}</label>${seg('data-set-size', [['S', 'S'], ['M', 'M'], ['L', 'L'], ['XL', 'XL']], b.size)}</div>
+        ${mV}${rotation()}<div class="fld"><label>${tr('Размер')}</label>${seg('data-set-size', [['S', 'S'], ['M', 'M'], ['L', 'L'], ['XL', 'XL']], b.size)}</div>
         ${alignUI(b, ['left', 'center', 'right'])}
-        ${mC}${knockUI(b)}`;
-      break;
-    case 'vtext':
-      body = `${mT}<div class="fld"><label>${tr('Текст')} <span class="colmeter" data-colmeter="0"></span></label>
-          <textarea rows="10" ${P('text')}>${esc(b.text || '')}</textarea></div>
-        ${mV}${alignUI(b, ['left', 'center', 'right', 'justify', 'force'])}
-        <div class="fld"><label>${tr('Кегль')}</label>${seg('data-set-size', [['small', tr('Мелкий')], ['body', tr('Основной')], ['large', tr('Крупный')]], b.size)}</div>
         ${mC}${knockUI(b)}`;
       break;
     case 'text':
     {
       // колонок не больше, чем влезает при ширине колонки от 16 мм
-      const bw = S.info[b.id]?.box.w ?? L.content.w;
+      const axis = isVert(b) ? 'h' : 'w';
+      const bw = S.info[b.id]?.box[axis] ?? L.content[axis];
       const colOk = (c) => (bw - L.g * (c - 1)) / c >= 16;
       const cols = Math.min(3, b.cols || 1);
       const zones = Array.from({ length: cols }, (_, c) => {
@@ -1145,7 +1137,7 @@ function blockPanel(f) {
       }).join('');
       body = `${mT}<div class="fld"><label>${tr('Колонки')}</label>${seg('data-set-cols', [[1, tr('Одна'), false], [2, tr('Две'), !colOk(2)], [3, tr('Три'), !colOk(3)]], cols)}</div>
         ${zones}
-        ${mV}${alignUI(b, ['left', 'center', 'right', 'justify', 'force'])}
+        ${mV}${rotation()}${alignUI(b, ['left', 'center', 'right', 'justify', 'force'])}
         <div class="fld"><label>${tr('Кегль')}</label>${seg('data-set-size', [['small', tr('Мелкий')], ['body', tr('Основной')], ['large', tr('Крупный')]], b.size)}</div>
         ${mC}${knockUI(b)}`;
     }
@@ -1202,7 +1194,7 @@ function blockPanel(f) {
         })() : ''}`;
       break;
   }
-  const hasMeter = ['heading', 'text', 'quote', 'imagecap', 'qr', 'vheading', 'vtext'].includes(b.type);
+  const hasMeter = ['heading', 'text', 'quote', 'imagecap', 'qr'].includes(b.type);
   const size = `<div class="sec" data-part="size">${mark('Размер')}<div class="fld"><label>${tr('Ширина')}</label>${seg('data-size-w', wOpts, b.w)}</div>
       <div class="fld"><label>${tr('Высота')}</label>${seg('data-size-h', hOpts, b.h)}</div>
       ${exUI(f, L)}
@@ -1848,7 +1840,7 @@ canvas.addEventListener('pointerdown', (e) => {
   startDrag(e, payload, label, touchMode() ? 10 : 5);
 });
 
-const copyBlocks = new Set(['text','heading','vtext','vheading','quote','imagecap','qr','table']);
+const copyBlocks = new Set(['text','heading','quote','imagecap','qr','table']);
 const resumeCopy = new WeakMap();
 
 function copyKeys(b) {
@@ -1904,7 +1896,7 @@ function editOnPage(f, requested, point) {
     return { rect, scale, viewport: canvas.getBoundingClientRect(), page:anchor.closest('.page'), blockId:b.id,
       handles:[...anchor.querySelectorAll('.rs')].map(handle=>handle.getBoundingClientRect()) };
   }
-  const table=b.type==='table', heading=b.type==='heading'||b.type==='vheading', quote=b.type==='quote' && key==='text';
+  const table=b.type==='table', heading=b.type==='heading', quote=b.type==='quote' && key==='text';
   const [r,c]=table ? key.split(':').map(Number) : [];
   const header=table && ((!r && b.header)||(!c && b.rowheader));
   const reversed=header && b.headerstyle==='reverse' || b.knock;
@@ -1917,7 +1909,7 @@ function editOnPage(f, requested, point) {
   const keyFont=fontKey(font,false,false);
   editColumn({geometry, markerEm:markerHeight(xHeight(keyFont),capHeight(keyFont)), source, point, mobile,
     bold:heading || header && (b.headerstyle || 'bold')==='bold', vertical:isVert(b),
-    plain:table, lists:b.type==='text'||b.type==='vtext', single:key==='by',
+    plain:table, lists:b.type==='text', single:key==='by',
     paper:reversed ? ink : S.doc.paper, ink:reversed ? S.doc.paper : (key==='by'||key==='caption' ? S.doc.colors.meta || ink : ink),
     font:'zf-'+font, fontSize:st.size, leading:st.lead,
     align:header && b.headeralign && b.headeralign!=='inherit' ? b.headeralign : b.align || 'left',

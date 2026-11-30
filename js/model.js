@@ -113,11 +113,8 @@ export const PAPERS = [
 
 // Размеры в ячейках сетки (99 = на всю ширину/высоту): w/h — по умолчанию, minW/minH — минимум, maxH — максимум по высоте
 export const BLOCKS = {
-  heading:  { name: 'Заголовок', w: 99, h: 1, minW: 1, minH: 1, maxH: 3, def: () => ({ text: t('Заголовок'), size: 'L', align: 'left' }) },
+  heading:  { name: 'Заголовок', w: 99, h: 1, minW: 1, minH: 1, maxH: 99, def: () => ({ text: t('Заголовок'), size: 'L', align: 'left' }) },
   text:     { name: 'Текст', w: 99, h: 2, minW: 1, minH: 1, maxH: 99, def: () => ({ text: '', text2: '', text3: '', size: 'body', cols: 1 }) },
-  // повёрнутые на 90° против часовой: читаются снизу вверх, строки идут слева направо
-  vheading: { name: 'Вертикальный заголовок', w: 1, h: 4, minW: 1, minH: 2, maxH: 99, def: () => ({ text: t('Заголовок'), size: 'L', align: 'left' }) },
-  vtext:    { name: 'Вертикальный текст', w: 2, h: 4, minW: 1, minH: 2, maxH: 99, def: () => ({ text: '', size: 'body' }) },
   table:    { name: 'Таблица', w: 99, h: 3, minW: 1, minH: 1, maxH: 99,
     def: () => ({ cells: [['', ''], ['', ''], ['', '']], weights: [1, 1], header: 1, rules: 'grid', lineweight: 'M', size: 'small' }) },
   field:    { name: 'Поле', w: 99, h: 3, minW: 1, minH: 1, maxH: 99,
@@ -338,6 +335,12 @@ function migratePage(page) {
   let y = 0;
   const out = [];
   for (const b of page.blocks) {
+    // Older files used a separate type for the same bottom-to-top layout.
+    if (b.type === 'vheading' || b.type === 'vtext') {
+      b.type = b.type === 'vheading' ? 'heading' : 'text';
+      b.orientation = 'vertical';
+      if (b.type === 'text') b.cols = 1;
+    }
     if (b.x !== undefined) { out.push(b); continue; }
     const { rows, ...rest } = b;
     if (b.type !== 'spacer') out.push({ ...rest, x: 0, y, w: 3, h: rows || 1 });

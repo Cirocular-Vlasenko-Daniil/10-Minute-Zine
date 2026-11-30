@@ -338,16 +338,13 @@ export function buildBlock(b, box, ctx) {
   const { w, h } = box;
   const ph = (label) => (editor ? [{ t: 'ph', x: 0, y: 0, w, h, label }] : []);
 
+  if ((b.type === 'heading' || b.type === 'text') && b.orientation === 'vertical') {
+    const flat = buildBlock({ ...b, orientation:'horizontal' }, { ...box, w:h, h:w }, ctx);
+    // A column at x in the unrotated layout becomes a band measured from the bottom.
+    const editAreas = flat.editAreas?.map(a => ({key:a.key, x:a.y, y:h-a.x-a.w, w:a.h, h:a.w}));
+    return { ...flat, editAreas, items:[{ t:'group', m:[0,-1,1,0,0,h], items:flat.items }] };
+  }
   switch (b.type) {
-    case 'vheading':
-    case 'vtext': {
-      // вертикальный блок: вёрстка обычного заголовка/текста в поле, повёрнутом на бок (ширина — высота
-      // блока), затем поворот на 90° против часовой: (x, y) -> (y, H − x). Читается снизу вверх,
-      // строки — слева направо; выключка, выколотка, прижатие, счётчик знаков — как у горизонтальных
-      const flat = { ...b, type: b.type === 'vheading' ? 'heading' : 'text', cols: 1 };
-      const r = buildBlock(flat, { ...box, w: h, h: w }, ctx);
-      return { ...r, items: [{ t: 'group', m: [0, -1, 1, 0, 0, h], items: r.items }] };
-    }
     case 'heading': {
       const st = T.h[b.size] || T.h.L;
       const pad = b.knock ? g * 0.45 : 0;
@@ -364,11 +361,12 @@ export function buildBlock(b, box, ctx) {
       const colW = (iw - g * (cols - 1)) / cols;
       const o = { w: colW, h: ih, size: st.size, lead: st.lead, keyOf: bk, paraGap: st.lead * 0.5, indent: st.size * 1.7, align: b.align, fill: b.knock ? ctx.knockFill : C };
       const cap = capacity(bk(), st, colW, ih);
-      const items = [], phs = [], colInfo = [];
+      const items = [], phs = [], colInfo = [], editAreas = [];
       let used = 0;
       for (let c = 0; c < cols; c++) {
         const src = colText(b, c);
         const x0 = pad + c * (colW + g);
+        editAreas.push({ key:c ? 'text'+(c+1) : 'text', x:x0, y:pad, w:colW, h:ih });
         if (src.trim()) {
           const r = layoutText(parseText(src), o);
           r.items.forEach((it) => items.push(shift(it, x0, 0)));
@@ -380,7 +378,7 @@ export function buildBlock(b, box, ctx) {
         }
       }
       return {
-        items: frame(C, b, items, phs, used, w, h, pad), cols: colInfo,
+        items: frame(C, b, items, phs, used, w, h, pad), cols: colInfo, editAreas,
         overflow: colInfo.some((c) => c.overflow),
         chars: colInfo.reduce((a, c) => a + c.chars, 0), cap: cap * cols,
       };
