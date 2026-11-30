@@ -417,6 +417,17 @@ function knockUI(b) {
       : [['top', tr('Верх')], ['middle', tr('Центр')], ['bottom', tr('Низ')]], b.valign || 'top')}</div>`;
 }
 
+const textTools = [
+  ['bold', 'B', 'Полужирный'], ['italic', 'I', 'Курсив'],
+  ['dot', '•', 'Список с точками'], ['dash', '–', 'Список с тире'],
+  ['ordered', '1.', 'Нумерованный список'], ['check', '☐', 'Печатные чекбоксы'],
+];
+function textToolbar() {
+  return '<div class="btns">' + textTools.map(([cmd, icon, label]) =>
+    `<button type="button" data-text-tool="${cmd}" title="${tr(label)}" aria-label="${tr(label)}">${icon}</button>`
+  ).join('') + '</div>';
+}
+
 function blockPanel(f) {
   const b = f.block, def = M.BLOCKS[b.type];
   const L = pageLayout(S.doc, f.si, f.pi);
@@ -460,7 +471,7 @@ function blockPanel(f) {
         const k = c ? 'text' + (c + 1) : 'text';
         const lab = cols > 1 ? tr('Колонка {n}', { n: c + 1 }) : tr('Текст');
         return `<div class="fld"><label>${lab} <span class="colmeter" data-colmeter="${c}"></span></label>
-          <textarea rows="${cols > 1 ? 6 : 12}" ${P(k)}>${esc(b[k] || '')}</textarea></div>`;
+          ${textToolbar()}<textarea rows="${cols > 1 ? 6 : 12}" ${P(k)}>${esc(b[k] || '')}</textarea></div>`;
       }).join('');
       body = `<div class="fld"><label>${tr('Колонки')}</label>${seg('data-set-cols', [[1, tr('Одна'), false], [2, tr('Две'), !colOk(2)], [3, tr('Три'), !colOk(3)]], cols)}</div>
         ${zones}
@@ -1292,22 +1303,32 @@ function toggleWrap(ta, mark) {
 }
 
 // Список: «- » или «1. » в начале каждой выделенной строки; повторное нажатие — убирает
-function toggleList(ta, ordered) {
-  const v = ta.value;
-  const a = v.lastIndexOf('\n', ta.selectionStart - 1) + 1;
-  let b = v.indexOf('\n', ta.selectionEnd);
-  if (b < 0) b = v.length;
-  const lines = v.slice(a, b).split('\n');
-  const re = ordered ? /^\s*\d+[.)]\s+/ : /^\s*[-*+•]\s+/;
-  const on = lines.every((l) => !l.trim() || re.test(l));
-  let k = 0;
-  const out = lines.map((l) => {
-    if (!l.trim()) return l;
-    const bare = l.replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, '');
-    return on ? bare : (ordered ? `${++k}. ` : '- ') + bare;
+function toggleList(ta, style) {
+  const { value, selectionStart: start, selectionEnd: end } = ta;
+  const first = value.slice(0, start).lastIndexOf('\n') + 1;
+  const next = value.indexOf('\n', end > start ? end - 1 : end);
+  const last = next < 0 ? value.length : next;
+  const lines = value.slice(first, last).split('\n');
+  const prefixes = { dot: '- ● ', dash: '- — ', check: '- [ ] ', square: '- ' };
+  const read = line => line.match(/^(\s*)(- \[ \]|- ●|- —|[-*+•]|\d+[.)])(?:\s+|$)/);
+  const on = lines.some(line => line.trim()) && lines.every(line => {
+    if (!line.trim()) return true;
+    const mark = read(line)?.[2];
+    if (style === 'ordered') return /^\d/.test(mark || '');
+    if (style === 'square') return /^[-*+•]$/.test(mark || '');
+    return mark === prefixes[style].trimEnd();
+  });
+  let number = 0;
+  const out = lines.map(line => {
+    if (!line.trim() && lines.length > 1) return line;
+    const match = read(line);
+    const indent = match?.[1] ?? line.match(/^\s*/)[0];
+    const body = line.slice(match ? match[0].length : indent.length);
+    const mark = on ? '' : style === 'ordered' ? `${++number}. ` : prefixes[style];
+    return indent + mark + body;
   }).join('\n');
-  ta.setSelectionRange(a, b);
-  replaceSel(ta, out, a, a + out.length);
+  ta.setSelectionRange(first, last);
+  replaceSel(ta, out, start === end ? first + out.length : first, first + out.length);
 }
 
 insp.addEventListener('keydown', (e) => {
@@ -1316,8 +1337,8 @@ insp.addEventListener('keydown', (e) => {
   const k = e.code;
   if (k === 'KeyB' && !e.shiftKey) { e.preventDefault(); toggleWrap(ta, '**'); }
   else if (k === 'KeyI' && !e.shiftKey) { e.preventDefault(); toggleWrap(ta, '*'); }
-  else if (k === 'Digit8' && e.shiftKey) { e.preventDefault(); toggleList(ta, false); }
-  else if (k === 'Digit7' && e.shiftKey) { e.preventDefault(); toggleList(ta, true); }
+  else if (k === 'Digit8' && e.shiftKey) { e.preventDefault(); toggleList(ta, 'square'); }
+  else if (k === 'Digit7' && e.shiftKey) { e.preventDefault(); toggleList(ta, 'ordered'); }
 });
 
 insp.addEventListener('change', async (e) => {
@@ -1346,6 +1367,14 @@ insp.addEventListener('change', async (e) => {
 });
 
 insp.addEventListener('click', async (e) => {
+  const tool = e.target.closest('[data-text-tool]');
+  if (tool) {
+    const field = tool.closest('.fld').querySelector('textarea');
+    const cmd = tool.dataset.textTool;
+    if (cmd === 'bold' || cmd === 'italic') toggleWrap(field, cmd === 'bold' ? '**' : '*');
+    else toggleList(field, cmd);
+    return;
+  }
   // выбор шрифта: открыть список (образцы шрифтов подгружаются) / выбрать
   const fp = e.target.closest('.fp-cur');
   if (fp) {

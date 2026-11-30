@@ -115,7 +115,7 @@ export function layoutText(paras, o) {
       // пропуск перед абзацем: по строке на каждую пустую строку (Enter), иначе — обычный отступ абзаца
       ln.gap = li !== 0 ? 0 : p.blank ? p.blank * o.lead : pi > 0 && !listCont ? o.paraGap || 0 : 0;
       ln.lead0 = li === 0 && pi === 0 && p.blank > 0; // пустые строки в самом начале текста
-      if (li === 0 && p.kind !== 'p') ln.marker = p.kind === 'ol' ? p.num + '.' : 'sq';
+      if (li === 0 && p.kind !== 'p') ln.marker = p.kind === 'ol' ? p.num + '.' : p.marker || 'sq';
       all.push(ln);
     });
   });
@@ -139,8 +139,13 @@ export function layoutText(paras, o) {
     if (ln.marker === 'sq') {
       const q = o.size * 0.26;
       items.push({ t: 'rect', x: cx + o.size * 0.08, y: base - xh / 2 - q / 2, w: q, h: q, fill: o.fill });
+    } else if (ln.marker === 'check') {
+      const q = o.size * 0.78, edge = q * 0.11, inner = q - 2 * edge;
+      // The inner contour runs in the opposite direction, leaving the centre transparent.
+      const d = `M0 0h${q}v${q}h-${q}z M${edge} ${edge}v${inner}h${inner}v-${inner}z`;
+      items.push({ t: 'path', x: cx, y: base - (xh + q) / 2, d, fill: o.fill });
     } else if (ln.marker) {
-      items.push({ t: 'text', x: cx, y: base, s: ln.marker, key: o.keyOf(false, false), size: o.size, fill: o.fill });
+      items.push({ t: 'text', x: cx, y: base, s: ({ dot: '•', dash: '–' })[ln.marker] || ln.marker, key: o.keyOf(false, false), size: o.size, fill: o.fill });
     }
     // justify (по ширине): добор распределяем по межсловным пробелам; последнюю строку абзаца
     // и строку перед жёстким переносом не трогаем, как и строки с дырами больше кегля (переносов нет).
