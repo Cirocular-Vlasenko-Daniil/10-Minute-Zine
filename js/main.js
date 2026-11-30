@@ -932,7 +932,7 @@ function creepNote(d) {
 const gutterLabel = (d) => `${tr('Поле у корешка')} · +${String(M.gutterOf(d)).replace('.', ',')} ${tr('мм')}${d.gutter == null ? ' · ' + tr('авто') : ''}`;
 
 // Размер страницы брошюры и подсказка, как она печатается
-const bsizeSeg = (attr, cur) => `<div class="seg sm full bsizes">${Object.entries(M.BOOKLET_SIZES).map(([k, b]) =>
+const bsizeSeg = (attr, cur) => `<div class="seg sm full bsizes">${Object.entries(M.BOOKLET_SIZES).filter(([k]) => k !== 'A7').map(([k, b]) =>
   `<button ${attr}="${k}" class="${k === cur ? 'on' : ''}">${b.name}</button>`).join('')}</div>`;
 function bsizeNote(key) {
   const b = M.BOOKLET_SIZES[key], per = b.cols * b.rows;
@@ -1260,7 +1260,7 @@ function docPanel() {
     ? `<div class="sec">${mark('Лист')}<div class="fld"><label>${tr('Название')}</label><input data-doc-title value="${esc(d.title)}"></div></div>` : '';
   return `${pageSec}${titleSec}
   <div class="sec">${mark('Лист')}<div class="lbl">${tr('Лист')}</div>
-    ${booklet ? `<div class="fld"><label>${tr('Размер страницы')}</label>${bsizeSeg('data-doc-bsize', d.booklet)}
+    ${booklet ? `<div class="fld"><label>${tr('Размер страницы')}${d.booklet === 'A7' ? ' · A7' : ''}</label>${bsizeSeg('data-doc-bsize', d.booklet)}
       <div class="note">${bsizeNote(d.booklet)}</div></div>
     <div class="fld"><label>${tr('Бумага, г/м²')}</label>${seg('data-doc-stock', Object.keys(M.STOCKS).map((k) => [k, k]), String(d.stock || 80))}</div>
     <div class="fld"><label>${gutterLabel(d)}</label><input type="range" min="0" max="20" step="0.5" value="${M.gutterOf(d)}" data-gutter>
