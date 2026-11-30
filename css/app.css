@@ -329,7 +329,8 @@ body.dnd .page svg .row { opacity: 1; }
   body.m-palette #nav, body.m-inspector #nav { display: none; }
 }
 /* выключка вертикальных блоков: значки повёрнуты, как текст */
-.seg[data-vert] .ic { transform: rotate(-90deg); }
+:is(.seg,.quick-align-menu)[data-vert="-90"] .ic { transform: rotate(-90deg); }
+:is(.seg,.quick-align-menu)[data-vert="90"] .ic { transform: rotate(90deg); }
 /* брошюра на виде «Лист»: листы — лицо и оборот рядом, прокрутка */
 #canvas.scroll { overflow: auto; display: block; padding: 24px 32px; }
 #canvas.scroll .legend { max-width: none; margin: 8px auto 0; text-align: center; }

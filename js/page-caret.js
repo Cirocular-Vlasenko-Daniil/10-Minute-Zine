@@ -1,6 +1,7 @@
 // The page SVG remains the visible text. Map native editing ranges to its glyphs,
 // rather than painting the same paragraph again with HTML line breaking.
-export function pageCaret(editor, layer, vertical) {
+export function pageCaret(editor, layer, angle) {
+  const vertical = angle !== 0;
   const marks = document.createElement('div');
   marks.className = 'page-selection';
   layer.append(marks);
@@ -78,7 +79,8 @@ export function pageCaret(editor, layer, vertical) {
     for(const g of glyphs) {
       const r=g.r;
       const cross=vertical ? Math.abs(x-(r.left+r.right)/2) : Math.abs(y-(r.top+r.bottom)/2);
-      const a=vertical ? r.bottom : r.left, b=vertical ? r.top : r.right, p=vertical ? y : x;
+      const a=vertical ? (angle>0 ? r.top : r.bottom) : r.left;
+      const b=vertical ? (angle>0 ? r.bottom : r.top) : r.right, p=vertical ? y : x;
       const along=Math.min(Math.abs(a-p),Math.abs(b-p));
       // Pick the line first. Dragging far past its end must not prefer a longer adjacent line.
       if(cross<bestLine-0.5 || (Math.abs(cross-bestLine)<=0.5 && along<bestAlong)){
@@ -104,7 +106,7 @@ export function pageCaret(editor, layer, vertical) {
     if(selection.isCollapsed){
       const g=glyphs.find(g=>g.at===a) || glyphs.findLast(g=>g.end<=a) || glyphs[0], r=g?.r;
       if(!r){draw(bounds.left,bounds.top,1.5,parseFloat(editor.style.fontSize),true);return;}
-      if(vertical) draw(r.left,a>=g.end?r.top:r.bottom,r.width,1.5,true);
+      if(vertical) draw(r.left,(a>=g.end)===(angle>0)?r.bottom:r.top,r.width,1.5,true);
       else draw(a>=g.end?r.right:r.left,r.top,1.5,r.height,true);
     }else{
       for(const {at,end,r} of glyphs) if(end>Math.min(a,b)&&at<Math.max(a,b)) draw(r.left,r.top,r.width,r.height,false);

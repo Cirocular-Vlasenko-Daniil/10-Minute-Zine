@@ -126,6 +126,13 @@ export const BLOCKS = {
   qr:       { name: 'QR-код', w: 99, h: 2, minW: 1, minH: 1, maxH: 3, def: () => ({ url: 'https://', caption: '' }) },
 };
 
+// 'vertical' is the original bottom-to-top orientation in saved projects.
+export function textAngle(b) {
+  if (b.orientation === 'vertical') return -90;
+  if (b.orientation === 'clockwise') return 90;
+  return 0;
+}
+
 export const uid = () => Math.random().toString(36).slice(2, 9);
 
 // g — прямоугольник на сетке {x, y, w, h}

@@ -252,8 +252,8 @@ function renderCopyBar() {
   const align = b.align || 'left';
   const choices = aligns.map(([v,name]) => `<option value="${v}" ${v === align ? 'selected' : ''}>${tr(name)}</option>`).join('');
   copyBar.innerHTML = `<label class="quick-size"><span>${tr('Кегль')}</span><b class="size-symbol" aria-hidden="true">A ▾</b><select data-quick-size aria-label="${tr('Кегль')}">${sizesHTML}</select></label>
-    <div class="seg sm" ${isVert(b) ? 'data-vert' : ''} role="group" aria-label="${tr('Выключка')}">${controls}</div>
-    <label class="quick-align-menu" title="${tr('Выключка')}">${icon(align)}<span aria-hidden="true">▾</span><select data-align-menu aria-label="${tr('Выключка')}">${choices}</select></label>
+    <div class="seg sm" ${alignRotation(b)} role="group" aria-label="${tr('Выключка')}">${controls}</div>
+    <label class="quick-align-menu" ${alignRotation(b)} title="${tr('Выключка')}">${icon(align)}<span aria-hidden="true">▾</span><select data-align-menu aria-label="${tr('Выключка')}">${choices}</select></label>
     <span class="copy-count"></span>`;
 }
 // Work in screen coordinates: zoom changes the frame, not the size of the controls.
@@ -960,9 +960,10 @@ function fontPick(role, cur) {
 
 // Выключка: пиксельные иконки вместо подписей
 // у вертикальных блоков значки повёрнуты, как сам текст («влево» — строки от низа)
-const isVert = (b) => b.orientation === 'vertical';
+const isVert = (b) => M.textAngle(b) !== 0;
+const alignRotation = b => isVert(b) ? 'data-vert="'+M.textAngle(b)+'"' : '';
 const alignUI = (b, opts, label = tr('Выключка')) =>
-  `<div class="fld"><label>${label}</label>${seg('data-set-align', opts.map((v) => [v, icon(v)]), b.align || 'left', isVert(b) ? 'data-vert' : '')}</div>`;
+  `<div class="fld"><label>${label}</label>${seg('data-set-align', opts.map((v) => [v, icon(v)]), b.align || 'left', alignRotation(b))}</div>`;
 
 // Прилипание краёв к соседним рядам/колонкам: край перешагивает промежуток сетки
 function exUI(f, L) {
@@ -1012,7 +1013,7 @@ function knockUI(b) {
   const k = b.knock || '';
   return `${inkUI(b)}<div class="fld"><label>${tr('Выколотка')}</label>${seg('data-set-knock', [['', tr('Нет')], ['fit', tr('По тексту')], ['fill', tr('Весь блок')]], k)}</div>
     <div class="fld"><label>${k === 'fit' ? tr('Плашка прижата') : tr('Текст прижат')}</label>${seg('data-set-valign', isVert(b)
-      ? [['top', tr('Слева')], ['middle', tr('Центр')], ['bottom', tr('Справа')]] // повёрнутый: «верх» блока — его левый край
+      ? [['top', tr(M.textAngle(b)>0 ? 'Справа' : 'Слева')], ['middle', tr('Центр')], ['bottom', tr(M.textAngle(b)>0 ? 'Слева' : 'Справа')]]
       : [['top', tr('Верх')], ['middle', tr('Центр')], ['bottom', tr('Низ')]], b.valign || 'top')}</div>`;
 }
 
@@ -1097,7 +1098,7 @@ function resizeTable(b, axis, delta) {
 function blockPanel(f) {
   const b = f.block, def = M.BLOCKS[b.type];
   const rotation = () => `<div class="fld"><label>${tr('Поворот')}</label>${seg('data-set-orientation',
-    [['horizontal',tr('Без поворота')], ['vertical',tr('90° влево')]], b.orientation || 'horizontal')}</div>`;
+    [['horizontal',tr('Без поворота')], ['vertical',tr('90° влево')], ['clockwise',tr('90° вправо')]], b.orientation || 'horizontal')}</div>`;
   const mT = mark('Текст'), mV = mark('Вид'), mC = mark('Цвет');
   const L = pageLayout(S.doc, f.si, f.pi);
   const wOpts = [], hOpts = [];
@@ -1857,8 +1858,11 @@ function keyAt(b, element, point) {
   const hit = info.editAreas?.find(a => x >= a.x && x < a.x+a.w && y >= a.y && y < a.y+a.h);
   if (hit) return hit.key;
   if (b.type === 'table' || b.type === 'imagecap' || b.type === 'qr') return null;
-  const keys = copyKeys(b);
-  return b.type === 'text' ? keys[Math.min(keys.length-1,Math.max(0,Math.floor((x/info.box.w)*keys.length)))] : 'text';
+  if (b.type !== 'text') return 'text';
+  const keys = copyKeys(b), angle = M.textAngle(b);
+  const along = angle ? y/info.box.h : x/info.box.w;
+  const index = Math.floor((angle < 0 ? 1-along : along)*keys.length);
+  return keys[Math.max(0,Math.min(keys.length-1,index))];
 }
 
 function copyLabel(b,key) {
@@ -1908,7 +1912,7 @@ function editOnPage(f, requested, point) {
   const field=()=>insp.querySelector(table ? '[data-cell="'+key+'"]' : '[data-prop="'+key+'"]');
   const keyFont=fontKey(font,false,false);
   editColumn({geometry, markerEm:markerHeight(xHeight(keyFont),capHeight(keyFont)), source, point, mobile,
-    bold:heading || header && (b.headerstyle || 'bold')==='bold', vertical:isVert(b),
+    bold:heading || header && (b.headerstyle || 'bold')==='bold', angle:M.textAngle(b),
     plain:table, lists:b.type==='text', single:key==='by',
     paper:reversed ? ink : S.doc.paper, ink:reversed ? S.doc.paper : (key==='by'||key==='caption' ? S.doc.colors.meta || ink : ink),
     font:'zf-'+font, fontSize:st.size, leading:st.lead,

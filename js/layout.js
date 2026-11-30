@@ -2,7 +2,7 @@ import { markerPath, markerHeight } from './bullets.js?v=407f23c4';
 // Движок вёрстки: документ -> список примитивов (display list) в мм.
 // Примитивы: text {x,y(базовая линия),s,key,size,fill} · rect · line · image · ph (заглушка, только редактор)
 
-import { PT, BLOCKS, lineWidth, pageSf, getPage, pairOf, spreadBgOf, spreadGridOf, isCover, pageCount, gutterOf, creepOf } from './model.js?v=407f23c4';
+import { PT, BLOCKS, textAngle, lineWidth, pageSf, getPage, pairOf, spreadBgOf, spreadGridOf, isCover, pageCount, gutterOf, creepOf } from './model.js?v=407f23c4';
 import { t } from './i18n.js?v=407f23c4';
 import { W, fontKey, avgCharW, xHeight, capHeight } from './fonts.js?v=407f23c4';
 import { parseText, countChars } from './md.js?v=407f23c4';
@@ -338,11 +338,15 @@ export function buildBlock(b, box, ctx) {
   const { w, h } = box;
   const ph = (label) => (editor ? [{ t: 'ph', x: 0, y: 0, w, h, label }] : []);
 
-  if ((b.type === 'heading' || b.type === 'text') && b.orientation === 'vertical') {
+  const angle = textAngle(b);
+  if ((b.type === 'heading' || b.type === 'text') && angle) {
     const flat = buildBlock({ ...b, orientation:'horizontal' }, { ...box, w:h, h:w }, ctx);
-    // A column at x in the unrotated layout becomes a band measured from the bottom.
-    const editAreas = flat.editAreas?.map(a => ({key:a.key, x:a.y, y:h-a.x-a.w, w:a.h, h:a.w}));
-    return { ...flat, editAreas, items:[{ t:'group', m:[0,-1,1,0,0,h], items:flat.items }] };
+    const clockwise = angle > 0;
+    const m = clockwise ? [0,1,-1,0,w,0] : [0,-1,1,0,0,h];
+    const editAreas = flat.editAreas?.map(a => ({
+      key:a.key, x:clockwise ? w-a.y-a.h : a.y, y:clockwise ? a.x : h-a.x-a.w, w:a.h, h:a.w
+    }));
+    return { ...flat, editAreas, items:[{ t:'group', m, items:flat.items }] };
   }
   switch (b.type) {
     case 'heading': {

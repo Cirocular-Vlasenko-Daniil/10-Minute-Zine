@@ -115,7 +115,7 @@ function restorePoint(editor,p) {
 }
 
 export function editColumn({markerEm,source,geometry,paper,ink,font,fontSize,leading,align,label,t,onInput,onClose,point,
-  mobile,vertical,bold,plain,lists,single,index,labels,switchTo,position}) {
+  mobile,angle,bold,plain,lists,single,index,labels,switchTo,position}) {
   closeInline();
   const editor = document.createElement('div');
   editor.className = 'inline-copy';
@@ -125,7 +125,8 @@ export function editColumn({markerEm,source,geometry,paper,ink,font,fontSize,lea
   editor.setAttribute('aria-label', label);
   editor.innerHTML = source.split('\n').map(s => '<div>' + ((plain ? escape(s) : editableLine(s)) || '<br>') + '</div>').join('');
   const layer = document.createElement('div');
-  const caret = mobile ? null : pageCaret(editor,layer,vertical);
+  const vertical = angle !== 0;
+  const caret = mobile ? null : pageCaret(editor,layer,angle);
   layer.style.setProperty('--page-ink',ink);
   function positionEditor() {
     const bounds = geometry();
@@ -137,13 +138,13 @@ export function editColumn({markerEm,source,geometry,paper,ink,font,fontSize,lea
     layer.style.clipPath='path(evenodd, "'+[pathRect(0,0,viewport.width,viewport.height),...holes].join(' ')+'")';
     Object.assign(layer.style, {left:viewport.left+'px', top:viewport.top+'px',
       width:viewport.width+'px', height:viewport.height+'px'});
-    Object.assign(editor.style, {left:(rect.left-viewport.left)+'px',
-      top:(rect.top-viewport.top+(vertical ? rect.height : 0))+'px',
+    Object.assign(editor.style, {left:(rect.left-viewport.left+(angle>0 ? rect.width : 0))+'px',
+      top:(rect.top-viewport.top+(angle<0 ? rect.height : 0))+'px',
       width:(vertical ? rect.height : rect.width)+'px', height:(vertical ? rect.width : rect.height)+'px',
       fontSize:(fontSize*scale)+'px', lineHeight:(leading*scale)+'px'});
     caret.update(bounds);
   }
-  Object.assign(editor.style, {transform:vertical && !mobile ? 'rotate(-90deg)' : '', transformOrigin:'top left',
+  Object.assign(editor.style, {transform:vertical && !mobile ? 'rotate('+angle+'deg)' : '', transformOrigin:'top left',
     fontWeight:bold ? 'bold':'normal', background:paper, color:ink, fontFamily:font, textAlign:align === 'force' ? 'justify' : align});
   // Decorate the real prefix without changing editable nodes, offsets or native undo.
   editor.style.setProperty('--mark-size', markerEm + 'em');
