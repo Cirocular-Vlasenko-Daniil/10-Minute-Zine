@@ -49,3 +49,7 @@ button {font:inherit;color:inherit;cursor:pointer}
 .sky {--mat:#ccd9df;--tilt:3deg}.blush {--mat:#e5ccd9;--tilt:-4deg}.violet {--mat:#cfcee5;--tilt:4deg}
 .sand {--mat:#e3d9bd;--tilt:-4deg}.aqua {--mat:#c9dfd8;--tilt:4deg}.peach {--mat:#e8cbbd;--tilt:-3deg}
 @media(max-width:410px){.bar{gap:6px}.bar-right{gap:6px}.bar-cta{padding:5px;font-size:11px}.lang button{padding:0 5px}}
+
+.filters[hidden] {display:none}
+#count {margin-left:auto}
+.credit {font:400 11px/1.5 UI,monospace;color:#56554b;margin:0 0 10px;overflow-wrap:anywhere}

@@ -1,5 +1,6 @@
 // Английские строки интерфейса. Ключ — русская строка из кода или разметки (data-i18n).
 export const EN = {
+  'Дата создания': 'Created',
   'Витрина <em>зинов</em>': 'Zine <em>showcase</em>',
   'Витрина зинов': 'Zine showcase',
   'Маленькие издания из одного листа. Листайте онлайн или откройте свою копию в редакторе.': 'Small publications made from a single sheet. Read online or open your own copy in the editor.',
