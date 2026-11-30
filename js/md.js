@@ -41,11 +41,8 @@ export function parseText(md) {
     let m;
     if (!line.trim()) { blank++; cur = null; continue; }
     if (HR.test(line)) { cur = null; continue; }
-    if ((m = line.match(/^\s*- (\[ \]|●|—)(?:\s+(.*)|$)/))) {
-      const marker = { '[ ]': 'check', '●': 'dot', '—': 'dash' }[m[1]];
-      add({ kind: 'ul', marker, runs: parseInline(m[2] || '') });
-      cur = null;
-      continue;
+    if ((m = line.match(/^\s*(□|●|▪|–|★|✦)\s+(.*)$/))) {
+      add({ kind: 'ul', marker: m[1], runs: parseInline(m[2]) }); cur = null; continue;
     }
     if ((m = line.match(/^\s*[-*+•]\s+(.*)$/))) { add({ kind: 'ul', runs: parseInline(m[1]) }); cur = null; continue; }
     if ((m = line.match(/^\s*(\d+)[.)]\s+(.*)$/))) { add({ kind: 'ol', num: m[1], runs: parseInline(m[2]) }); cur = null; continue; }

@@ -56,6 +56,16 @@ export function creepOf(doc, si, pi) {
   return (S * stockT(doc) * i) / (S - 1);
 }
 
+// Толщины заданы для A4; линейный масштаб — корень из отношения площадей листов.
+export const LINE_WEIGHTS = { S: 0.10, M: 0.18, L: 0.35, XL: 0.60 };
+export function lineWidth(weight, format) {
+  const [w, h] = FORMATS[format].sheet;
+  const [aw, ah] = FORMATS.A4.sheet;
+  return (LINE_WEIGHTS[weight] ?? LINE_WEIGHTS.M) * Math.sqrt((w * h) / (aw * ah));
+}
+export const FIELD_MAX = 32;
+export const fieldCount = value => Math.max(1, Math.min(FIELD_MAX, Math.round(Number(value)) || 1));
+
 // Импозиция 8-полосного зина на альбомном листе 4×2:
 // [индекс полосы, колонка, ряд, повёрнута на 180°]
 //   5↻ 4↻ 3↻ 2↻
@@ -108,6 +118,10 @@ export const BLOCKS = {
   // повёрнутые на 90° против часовой: читаются снизу вверх, строки идут слева направо
   vheading: { name: 'Вертикальный заголовок', w: 1, h: 4, minW: 1, minH: 2, maxH: 99, def: () => ({ text: t('Заголовок'), size: 'L', align: 'left' }) },
   vtext:    { name: 'Вертикальный текст', w: 2, h: 4, minW: 1, minH: 2, maxH: 99, def: () => ({ text: '', size: 'body' }) },
+  table:    { name: 'Таблица', w: 99, h: 3, minW: 1, minH: 1, maxH: 99,
+    def: () => ({ cells: [['', ''], ['', ''], ['', '']], weights: [1, 1], header: 1, rules: 'grid', lineweight: 'M', size: 'small' }) },
+  field:    { name: 'Поле', w: 99, h: 3, minW: 1, minH: 1, maxH: 99,
+    def: () => ({ pattern: 'square', fieldrows: 6, fieldcols: 8, lineweight: 'M' }) },
   quote:    { name: 'Цитата', w: 99, h: 2, minW: 2, minH: 1, maxH: 4, def: () => ({ text: '', by: '' }) },
   image:    { name: 'Картинка', w: 99, h: 3, minW: 1, minH: 1, maxH: 99, def: () => ({ asset: null, zoom: 1, px: 0.5, py: 0.5, filter: 'gray', grain: 0.4 }) },
   imagecap: { name: 'Картинка с подписью', w: 99, h: 3, minW: 1, minH: 2, maxH: 99, def: () => ({ asset: null, zoom: 1, px: 0.5, py: 0.5, filter: 'gray', grain: 0.4, caption: '' }) },
@@ -332,6 +346,32 @@ function migratePage(page) {
   // раньше колонки текста были перетеканием одного текста; теперь у каждой своё поле —
   // старые блоки без text2 возвращаем в одну колонку, чтобы текст не обрезался
   for (const b of out) if (b.type === 'text' && b.cols > 1 && b.text2 === undefined) b.cols = 1;
+  for (const b of out) {
+    // Migrate the two-part list markers used by the earlier beta toolbar.
+    if (b.type === 'text') {
+      const markers = { '[ ]': '□', '●': '●', '—': '–' };
+      for (const key of ['text', 'text2', 'text3']) {
+        if (typeof b[key] === 'string') b[key] = b[key].replace(/^( *)- (\[ \]|●|—)(?= |$)/gm,
+          (_, indent, sign) => indent + markers[sign]);
+      }
+    }
+    if (b.type === 'field') {
+      b.fieldrows = fieldCount(b.fieldrows ?? 6);
+      b.fieldcols = fieldCount(b.fieldcols ?? 8);
+      b.pattern = b.pattern === 'hex' ? 'hex' : 'square';
+    }
+    if (b.type === 'field' || b.type === 'table') {
+      if (!Object.hasOwn(LINE_WEIGHTS, b.lineweight)) {
+        b.lineweight = Object.keys(LINE_WEIGHTS).find(key => LINE_WEIGHTS[key] === b.rulewidth) ?? 'M';
+      }
+      delete b.rulewidth;
+    }
+    if (b.type !== 'table') continue;
+    const rows = Array.isArray(b.cells) && b.cells.length ? b.cells : [['']];
+    const cols = rows.reduce((max, row) => Math.max(max, Array.isArray(row) ? row.length : 0), 1);
+    b.cells = rows.map(row => Array.from({ length: cols }, (_, i) => String(row?.[i] ?? '')));
+    b.weights = Array.from({ length: cols }, (_, i) => Math.min(5, Math.max(1, Math.round(Number(b.weights?.[i])) || 1)));
+  }
   page.blocks = out.filter((b) => BLOCKS[b.type]);
 }
 

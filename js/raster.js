@@ -31,8 +31,11 @@ function draw(x, items, k) {
         break;
       case 'path':
         x.translate(it.x, it.y);
-        x.fillStyle = it.fill;
-        x.fill(new Path2D(it.d));
+        if (it.stroke) {
+          x.strokeStyle = it.stroke; x.lineWidth = it.width; x.stroke(new Path2D(it.d));
+        } else {
+          x.fillStyle = it.fill; x.fill(new Path2D(it.d));
+        }
         break;
       case 'image': {
         const c = imageCanvas(it, k);

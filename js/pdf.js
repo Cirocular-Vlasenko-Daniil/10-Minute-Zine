@@ -111,7 +111,8 @@ export async function buildPDF(doc, o) {
           page.drawRectangle({ x: it.x, y: H - it.y - it.h, width: it.w, height: it.h, color: hex(it.fill), opacity: it.o ?? 1 });
         } else if (it.t === 'path') {
           // drawSvgPath: начало в (x, y), ось Y контура направлена вниз — как в SVG
-          page.drawSvgPath(it.d, { x: it.x, y: H - it.y, color: hex(it.fill) });
+          page.drawSvgPath(it.d, { x: it.x, y: H - it.y, ...(it.stroke
+            ? { borderColor: hex(it.stroke), borderWidth: it.width } : { color: hex(it.fill) }) });
         } else if (it.t === 'line') {
           page.drawLine({ start: { x: it.x1, y: H - it.y1 }, end: { x: it.x2, y: H - it.y2 }, thickness: it.w, color: hex(it.stroke), dashArray: it.dash });
         } else if (it.t === 'image') {

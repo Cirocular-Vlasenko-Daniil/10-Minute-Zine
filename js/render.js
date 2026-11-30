@@ -57,7 +57,7 @@ export function svgInner(items) {
         out += `<line x1="${n(it.x1)}" y1="${n(it.y1)}" x2="${n(it.x2)}" y2="${n(it.y2)}" stroke="${it.stroke}" stroke-width="${n(it.w)}"${it.dash ? ` stroke-dasharray="${it.dash.map(n).join(' ')}"` : ''}/>`;
         break;
       case 'path':
-        out += `<path transform="translate(${n(it.x)} ${n(it.y)})" d="${it.d}" fill="${it.fill}"/>`;
+        out += `<path transform="translate(${n(it.x)} ${n(it.y)})" d="${it.d}" fill="${it.fill || 'none'}"${it.stroke ? ` stroke="${it.stroke}" stroke-width="${n(it.width)}"` : ''}/>`;
         break;
       case 'image': {
         // clip — видимая часть (общий фон обложек шире полосы); вложенный svg обрезает по своим границам
