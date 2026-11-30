@@ -31,7 +31,7 @@ function renderShelf() {
       <button class="stage ${e.mat}${e.square ? ' square' : ''}" data-read aria-label="${t('Читать')}: ${title}"><img src="library/${e.id}/1.webp" alt=""></button>
       <div class="meta">${collectionsEnabled && collections[e.collection] ? t(collections[e.collection])+' · ' : ''}${t(e.square ? 'Квадратный зин' : 'Зин из листа')} · ${t('8 страниц')}</div>
       <h3>${title}</h3>
-      <div class="actions"><button data-read>${t('Читать')} →</button>${e.back ? `<button data-back>${backLabel(e)}</button>` : ''}<a href="editor.html?edition=${e.id}">${t('Открыть в редакторе')} ↗</a></div>
+      <div class="actions"><button data-read>${t('Читать')} →</button><a href="editor.html?edition=${e.id}">${t('Открыть в редакторе')} ↗</a></div>
     </article>`;
   }).join('');
   // Treat editorial copy as text, including punctuation and literal angle brackets.
@@ -94,10 +94,10 @@ filters.addEventListener('click', event => {
   filters.querySelector('[aria-pressed=true]').focus({preventScroll:true});
 });
 shelf.addEventListener('click', event => {
-  const card = event.target.closest('[data-read],[data-back]')?.closest('[data-edition]');
+  const card = event.target.closest('[data-read]')?.closest('[data-edition]');
   if (!card) return;
   reading = editions.find(e => e.id === card.dataset.edition);
-  showPage(1, !!event.target.closest('[data-back]'));
+  showPage(1);
   reader.showModal();
 });
 pagesButton.onclick = () => showPage(page);
