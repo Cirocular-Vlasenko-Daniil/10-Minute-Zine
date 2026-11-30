@@ -41,7 +41,7 @@ export function parseText(md) {
     let m;
     if (!line.trim()) { blank++; cur = null; continue; }
     if (HR.test(line)) { cur = null; continue; }
-    if ((m = line.match(/^\s*(□|●|▪|–|★|✦)\s+(.*)$/))) {
+    if ((m = line.match(/^\s*(□|●|▪|–|★|✦|•)[ \t]?(.*)$/))) {
       add({ kind: 'ul', marker: m[1], runs: parseInline(m[2]) }); cur = null; continue;
     }
     if ((m = line.match(/^\s*[-*+•]\s+(.*)$/))) { add({ kind: 'ul', runs: parseInline(m[1]) }); cur = null; continue; }

@@ -1,5 +1,5 @@
 import { markerHeight } from './bullets.js?v=407f23c4';
-import { editColumn, closeInline } from './inline.js?v=407f23c4';
+import { editColumn, closeInline, refreshInline } from './inline.js?v=407f23c4';
 import * as M from './model.js?v=407f23c4';
 import { t as tr, getLang, bindLangSwitch } from './i18n.js?v=407f23c4';
 import { initAnalytics, track } from './analytics.js?v=407f23c4';
@@ -363,6 +363,7 @@ function applyZoom() {
   spr.style.transformOrigin = z ? '0 0' : '';
   spr.style.transform = z ? `translate(${z.tx}px, ${z.ty}px) scale(${z.z})` : '';
   placeCopyBar();
+  refreshInline();
 }
 // Масштаб z, сдвиг t; лента не уезжает с экрана больше чем наполовину
 function setZoom(z, tx, ty) {
@@ -446,7 +447,7 @@ function panZoom(e) {
 }
 
 // Компьютер: Ctrl/⌘ + колесо (и щипок на тачпаде) — масштаб у курсора; колесо без них двигает увеличенную
-canvas.addEventListener('wheel', (e) => {
+function canvasWheel(e) {
   if (S.view !== 'pages' || !canvas.querySelector('.spread')) return;
   if (e.ctrlKey || e.metaKey) {
     e.preventDefault();
@@ -457,6 +458,10 @@ canvas.addEventListener('wheel', (e) => {
     return;
   }
   if (S.zoom) { e.preventDefault(); setZoom(S.zoom.z, S.zoom.tx - e.deltaX, S.zoom.ty - e.deltaY); }
+}
+canvas.addEventListener('wheel', canvasWheel, { passive: false });
+document.addEventListener('wheel', e => {
+  if ((e.ctrlKey || e.metaKey) && e.target.closest('.desktop-copy-layer')) canvasWheel(e);
 }, { passive: false });
 
 // Общая сетка на узком экране: где начинается видимая область, чтобы половина листа стояла по центру
@@ -1883,15 +1888,20 @@ function editOnPage(f, requested, point) {
   const memory = resumeCopy.get(b) || {positions:new Map()};
   const key = [requested,memory.key].find(k=>keys.includes(k)) || keys[0];
   memory.key = key; resumeCopy.set(b,memory);
-  const L = pageLayout(S.doc,f.si,f.pi), info=S.info[b.id];
-  const box = anchor.getBoundingClientRect(), scale = box.width/info.box.w;
-  const col = b.type === 'text' ? keys.indexOf(key) : 0, columns = b.type === 'text' ? keys.length : 1;
-  const gap=L.g*scale, width=(box.width-gap*(columns-1))/columns;
-  const area=info.editAreas?.find(a=>a.key===key);
-  const rect=area ? {left:box.left+area.x*scale,top:box.top+area.y*scale,width:area.w*scale,height:Math.max(area.h*scale,18)} :
-    {left:box.left+col*(width+gap),top:box.top,width,height:box.height};
-  if (b.type==='quote' && key==='text' && info.editAreas?.length) {
-    rect.height=Math.max(18,info.editAreas[0].y*scale);
+  const L = pageLayout(S.doc,f.si,f.pi);
+  function geometry() {
+    const anchor = canvas.querySelector('.blk.sel'), info = S.info[b.id];
+    if (anchor?.dataset.id !== b.id || !info) return null;
+    const box = anchor.getBoundingClientRect(), scale = box.width/info.box.w;
+    const col = b.type === 'text' ? keys.indexOf(key) : 0, columns = b.type === 'text' ? keys.length : 1;
+    const gap=L.g*scale, width=(box.width-gap*(columns-1))/columns;
+    const area=info.editAreas?.find(a=>a.key===key);
+    const rect=area ? {left:box.left+area.x*scale,top:box.top+area.y*scale,width:area.w*scale,height:Math.max(area.h*scale,18)} :
+      {left:box.left+col*(width+gap),top:box.top,width,height:box.height};
+    if (b.type==='quote' && key==='text' && info.editAreas?.length) {
+      rect.height=Math.max(18,info.editAreas[0].y*scale);
+    }
+    return { rect, scale, viewport: canvas.getBoundingClientRect() };
   }
   const table=b.type==='table', heading=b.type==='heading'||b.type==='vheading', quote=b.type==='quote' && key==='text';
   const [r,c]=table ? key.split(':').map(Number) : [];
@@ -1904,11 +1914,11 @@ function editOnPage(f, requested, point) {
   const source=table ? b.cells[r][c] : b[key] || '';
   const field=()=>insp.querySelector(table ? '[data-cell="'+key+'"]' : '[data-prop="'+key+'"]');
   const keyFont=fontKey(font,false,false);
-  editColumn({rect, markerEm:markerHeight(xHeight(keyFont),capHeight(keyFont)), source, point, mobile,
+  editColumn({geometry, markerEm:markerHeight(xHeight(keyFont),capHeight(keyFont)), source, point, mobile,
     bold:heading || header && (b.headerstyle || 'bold')==='bold', vertical:isVert(b),
     plain:table, lists:b.type==='text'||b.type==='vtext', single:key==='by',
     paper:reversed ? ink : S.doc.paper, ink:reversed ? S.doc.paper : (key==='by'||key==='caption' ? S.doc.colors.meta || ink : ink),
-    font:'zf-'+font, fontSize:st.size*scale, leading:st.lead*scale,
+    font:'zf-'+font, fontSize:st.size, leading:st.lead,
     align:header && b.headeralign && b.headeralign!=='inherit' ? b.headeralign : b.align || 'left',
     label:copyLabel(b,key), t:tr, index:keys.indexOf(key), labels:keys.map(k=>copyLabel(b,k)),
     switchTo:i=>editOnPage(f,keys[i]), position:mobile ? memory.positions.get(key) : null,

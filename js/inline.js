@@ -3,7 +3,7 @@ import { markerPath } from './bullets.js?v=407f23c4';
 import { parseInline } from './md.js?v=407f23c4';
 
 const escape = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const bullet = /^(?:□|▪|●|–|★|✦|[-*+•]|\d+[.)]) /u;
+const bullet = /^(?:[□▪●–★✦•][ \t]?|(?:[-*+]|\d+[.)]) )/u;
 
 function runsToSource(runs) {
   return runs.map(({t, b, i}) => {
@@ -70,6 +70,7 @@ function markerMask(path) {
 }
 
 let active;
+export function refreshInline() { active?.reposition?.(); }
 export function closeInline() { active?.close(); }
 
 function mobileHeader(labels,index,switchTo,t) {
@@ -112,7 +113,7 @@ function restorePoint(editor,p) {
   return node ? [node,Math.min(node.length,left)] : [row,0];
 }
 
-export function editColumn({markerEm,source,rect,paper,ink,font,fontSize,leading,align,label,t,onInput,onClose,point,
+export function editColumn({markerEm,source,geometry,paper,ink,font,fontSize,leading,align,label,t,onInput,onClose,point,
   mobile,vertical,bold,plain,lists,single,index,labels,switchTo,position}) {
   closeInline();
   const editor = document.createElement('div');
@@ -122,10 +123,20 @@ export function editColumn({markerEm,source,rect,paper,ink,font,fontSize,leading
   editor.setAttribute('aria-multiline', 'true');
   editor.setAttribute('aria-label', label);
   editor.innerHTML = source.split('\n').map(s => '<div>' + ((plain ? escape(s) : editableLine(s)) || '<br>') + '</div>').join('');
-  Object.assign(editor.style, {left: rect.left+'px', top: (rect.top+(!mobile && vertical ? rect.height : 0))+'px',
-    width: (vertical ? rect.height : rect.width)+'px', height: (vertical ? rect.width : rect.height)+'px',
-    transform:vertical && !mobile ? 'rotate(-90deg)' : '', transformOrigin:'top left', fontWeight:bold ? 'bold':'normal', background:paper, color:ink, fontFamily:font,
-    fontSize:fontSize+'px', lineHeight:leading+'px', textAlign:align === 'force' ? 'justify' : align});
+  const layer = document.createElement('div');
+  function positionEditor() {
+    const bounds = geometry();
+    if (!bounds) return;
+    const { rect, scale, viewport } = bounds;
+    Object.assign(layer.style, {left:viewport.left+'px', top:viewport.top+'px',
+      width:viewport.width+'px', height:viewport.height+'px'});
+    Object.assign(editor.style, {left:(rect.left-viewport.left)+'px',
+      top:(rect.top-viewport.top+(vertical ? rect.height : 0))+'px',
+      width:(vertical ? rect.height : rect.width)+'px', height:(vertical ? rect.width : rect.height)+'px',
+      fontSize:(fontSize*scale)+'px', lineHeight:(leading*scale)+'px'});
+  }
+  Object.assign(editor.style, {transform:vertical && !mobile ? 'rotate(-90deg)' : '', transformOrigin:'top left',
+    fontWeight:bold ? 'bold':'normal', background:paper, color:ink, fontFamily:font, textAlign:align === 'force' ? 'justify' : align});
   // Decorate the real prefix without changing editable nodes, offsets or native undo.
   editor.style.setProperty('--mark-size', markerEm + 'em');
   function paintMarkers() {
@@ -189,7 +200,11 @@ export function editColumn({markerEm,source,rect,paper,ink,font,fontSize,leading
     panel.append(mobileHeader(labels,index,switchTo,t),editor,bar);document.body.append(panel);
     fitViewport();window.visualViewport?.addEventListener('resize',fitViewport);
     window.visualViewport?.addEventListener('scroll',fitViewport);
-  } else document.body.append(editor,bar);
+  } else {
+    layer.className = 'desktop-copy-layer';
+    layer.append(editor); document.body.append(layer,bar);
+    positionEditor();
+  }
   const selection = () => document.getSelection();
   let held, saved=position;
   const refresh = () => {
@@ -220,7 +235,7 @@ export function editColumn({markerEm,source,rect,paper,ink,font,fontSize,leading
     if (cmd === 'bold' || cmd === 'italic') document.execCommand(cmd);
     else {
       const lines = rowsOf(editor).filter(nodes => nodes.some(node => held.intersectsNode(node)));
-      const remove = lines.every(nodes => readLine(nodes).startsWith(cmd + ' '));
+      const remove = lines.every(nodes => readLine(nodes).match(bullet)?.[0].trim() === cmd);
       for (const nodes of lines.reverse()) {
         const line = nodes[0];
         const first = line.nodeType === Node.TEXT_NODE ? line : document.createTreeWalker(line,NodeFilter.SHOW_TEXT).nextNode();
@@ -259,7 +274,7 @@ export function editColumn({markerEm,source,rect,paper,ink,font,fontSize,leading
     } else {
       document.execCommand('insertParagraph');
       const number = prefix.match(/^(\d+)([.)])/);
-      document.execCommand('insertText',false,number ? (Number(number[1])+1)+number[2]+' ' : prefix);
+      document.execCommand('insertText',false,number ? (Number(number[1])+1)+number[2]+' ' : prefix.trimEnd()+' ');
     }
   };
   const outside = e => {if (!panel.contains(e.target) && !editor.contains(e.target) && !bar.contains(e.target)) closeInline();};
@@ -276,9 +291,9 @@ export function editColumn({markerEm,source,rect,paper,ink,font,fontSize,leading
     window.visualViewport?.removeEventListener('resize',fitViewport);
     window.visualViewport?.removeEventListener('scroll',fitViewport);
     const state={...saved,scroll:editor.scrollTop};
-    editor.remove();bar.remove();panel.remove();onClose(state);
+    editor.remove();bar.remove();panel.remove();layer.remove();onClose(state);
   };
-  active={close}; editor.focus({preventScroll:true});
+  active={close, reposition:mobile ? null : () => { positionEditor(); refresh(); }}; editor.focus({preventScroll:true});
   if (mobile && position?.anchor && position?.focus) {
     selection().setBaseAndExtent(...restorePoint(editor,position.anchor),...restorePoint(editor,position.focus));
     editor.scrollTop=position.scroll;

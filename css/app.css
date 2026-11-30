@@ -524,6 +524,8 @@ body.pinching .tbar { display: none; }
 
 /* Desktop text editing stays over its page column. */
 .inline-copy { position:fixed; z-index:85; box-sizing:border-box; overflow:auto; padding:0; white-space:pre-wrap; overflow-wrap:anywhere; outline:1px solid var(--ink); user-select:text; }
+.desktop-copy-layer { position:fixed; z-index:85; overflow:clip; pointer-events:none; }
+.desktop-copy-layer .inline-copy { position:absolute; pointer-events:auto; }
 .inline-copy::selection, .inline-copy *::selection { background:#add5fc; color:#151515; }
 .copy-tools { position:fixed; z-index:90; display:flex; padding:3px; gap:2px; background:var(--bg); border:1px solid var(--ink); box-shadow:2px 2px 0 var(--ink); }
 .copy-tools[hidden] { display:none; }
