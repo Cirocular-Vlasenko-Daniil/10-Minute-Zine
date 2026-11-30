@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 JS = sorted((ROOT / "js").glob("*.js"))
 
 IMPORT = re.compile(r"""(from\s+'\./[\w-]+\.js)(\?v=[0-9a-f]+)?(')""")
-MAIN = re.compile(r'(src="js/main\.js)(\?v=[0-9a-f]+)?(")')
+MAIN = re.compile(r'(src="js/(?:main|showcase)\.js)(\?v=[0-9a-f]+)?(")')
 CSS_LINK = re.compile(r'(href="/?css/[\w-]+\.css)(\?v=[0-9a-f]+)?(")')
 CSS = sorted((ROOT / "css").glob("*.css"))
 
@@ -36,12 +36,12 @@ def apply(v):
         if n != s:
             f.write_text(n, encoding="utf-8")
             changed += 1
-    ed = ROOT / "editor.html"
-    s = ed.read_text(encoding="utf-8")
-    n = CSS_LINK.sub(rf"\1?v={v}\3", MAIN.sub(rf"\1?v={v}\3", s))
-    if n != s:
-        ed.write_text(n, encoding="utf-8")
-        changed += 1
+    for ed in (ROOT / "editor.html", ROOT / "library.html"):
+        s = ed.read_text(encoding="utf-8")
+        n = CSS_LINK.sub(rf"\1?v={v}\3", MAIN.sub(rf"\1?v={v}\3", s))
+        if n != s:
+            ed.write_text(n, encoding="utf-8")
+            changed += 1
     return changed
 
 

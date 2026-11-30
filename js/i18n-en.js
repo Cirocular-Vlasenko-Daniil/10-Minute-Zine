@@ -1,8 +1,9 @@
 // Английские строки интерфейса. Ключ — русская строка из кода или разметки (data-i18n).
 export const EN = {
   'Дата создания': 'Created',
-  'Витрина <em>зинов</em>': 'Zine <em>showcase</em>',
-  'Витрина зинов': 'Zine showcase',
+  'Библиотека <em>зинов</em>': 'Zine <em>library</em>',
+  'Библиотека': 'Library',
+  'Библиотека зинов': 'Zine library',
   'Маленькие издания из одного листа. Листайте онлайн или откройте свою копию в редакторе.': 'Small publications made from a single sheet. Read online or open your own copy in the editor.',
   'В редактор ↗': 'Editor ↗',
   'Коллекции': 'Collections',
@@ -20,7 +21,7 @@ export const EN = {
   'Следующая страница': 'Next page',
   'Страница {n}': 'Page {n}',
   'Предложить свой зин': 'Submit a zine',
-  'Пришлите файл .zine и пару строк о работе. Издания для витрины отбираются вручную.': 'Send your .zine file and a few lines about the work. Editions for the showcase are selected by hand.',
+  'Пришлите файл .zine и пару строк о работе. Издания для библиотеки отбираются вручную.': 'Send your .zine file and a few lines about the work. Editions for the library are selected by hand.',
   'Контакты →': 'Contact →',
   'Демонстрационная коллекция. Издания представлены на русском языке.': 'Demo collection. The zines are in Russian.',
   'Не удалось открыть копию из витрины': 'Could not open the showcase copy.',

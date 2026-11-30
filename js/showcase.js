@@ -11,7 +11,7 @@ let selected = 'all', reading, page;
 
 function renderShelf() {
   const en = getLang() === 'en', lang = en ? 1 : 0;
-  document.title = t('Витрина зинов') + ' — 10 minute zine';
+  document.title = t('Библиотека зинов') + ' — 10 minute zine';
   document.querySelector('.logo').href = en ? './' : 'ru/';
   document.querySelector('#contact').href = en ? 'contact.html' : 'ru/contact.html';
   filters.setAttribute('aria-label', t('Коллекции'));
@@ -24,7 +24,7 @@ function renderShelf() {
   shelf.innerHTML = visible.map(e => {
     const title = e.title[lang];
     return `<article data-edition="${e.id}">
-      <button class="stage ${e.mat}${e.square ? ' square' : ''}" data-read aria-label="${t('Читать')}: ${title}"><img src="gallery/${e.id}/1.webp" alt=""></button>
+      <button class="stage ${e.mat}${e.square ? ' square' : ''}" data-read aria-label="${t('Читать')}: ${title}"><img src="library/${e.id}/1.webp" alt=""></button>
       <div class="meta">${collectionsEnabled && collections[e.collection] ? t(collections[e.collection])+' · ' : ''}${t(e.square ? 'Квадратный зин' : 'Зин из листа')} · ${t('8 страниц')}</div>
       <h3>${title}</h3>
       <div class="actions"><button data-read>${t('Читать')} →</button><a href="editor.html?edition=${e.id}">${t('Открыть в редакторе')} ↗</a></div>
@@ -66,7 +66,7 @@ function showPage(number) {
   reader.querySelector('#reader-title').textContent = title;
   const image = reader.querySelector('#page-image');
   image.alt = title + ' · ' + t('Страница {n}', {n:page});
-  image.src = 'gallery/' + reading.id + '/' + page + '.webp';
+  image.src = 'library/' + reading.id + '/' + page + '.webp';
   reader.querySelector('#position').textContent = page + ' / 8';
   previous.disabled = page === 1;
   next.disabled = page === 8;
