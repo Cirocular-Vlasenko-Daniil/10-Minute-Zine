@@ -70,6 +70,8 @@ export const EN = {
   'Маленькая книжка на восемь страниц, сложенная из одного листа бумаги с одним разрезом. Классический формат для самодельных журналов, комиксов и листовок.': 'A tiny eight-page booklet folded from a single sheet of paper with one cut. It’s the classic format for DIY zines, comics and flyers.',
   'Какой нужен размер бумаги?': 'What paper size do I need?',
   'A4 или US Letter — для карманного зина, A3 — если нужны страницы крупнее. Редактор сам разложит страницы на листе.': 'A4 or US Letter for a pocket-size zine, A3 for bigger pages. The editor lays the pages out on the sheet for you.',
+  'Можно ли сделать зин для настольной ролевой игры (НРИ)?': 'Can I make a zine for a tabletop roleplaying game (TTRPG)?',
+  'Да. Например, для короткого приключения добавь таблицу случайных встреч, гексовое поле для карты местности или поле в клетку для плана подземелья. Для списка снаряжения есть пустые чекбоксы: игроки смогут отмечать их карандашом. Готовый зин можно скачать в PDF и распечатать к игре.': 'Yes. For a short adventure, add a random encounter table, a hex grid for a wilderness map, or a square grid for a dungeon floor plan. Use empty checkboxes for a gear list that players can mark in pencil. Download the finished zine as a PDF and print it for your next session.',
   'Можно распечатать дома?': 'Can I print it at home?',
   'Да, подойдёт любой принтер. Поля сделаны с запасом для принтеров, которые не печатают до края. Печатай в масштабе 100%.': 'Yes, any printer works. Margins leave room for printers that can’t print to the edge. Print at 100% scale.',
   'Как сделать зин онлайн бесплатно?': 'How do I make a zine online for free?',
