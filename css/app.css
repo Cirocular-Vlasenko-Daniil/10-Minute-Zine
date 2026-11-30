@@ -105,7 +105,7 @@ svg .phl { font-family: 'UI'; fill: #8f8f8f; }
 /* ячейки сетки: скрыты, видны при наведении на блок и во время перетаскивания/ресайза */
 svg .row { fill: rgba(0, 0, 0, .025); stroke: #b8b8b8; stroke-width: .15; stroke-dasharray: .6 .6; opacity: 0; transition: opacity .12s; }
 body.dnd .page svg .row { opacity: 1; }
-@media (hover: hover) { .page:has(.blk:hover) svg .row { opacity: 1; } }
+@media (hover: hover) { .page:has(.blk:hover) svg .row, body:has(.desktop-copy-layer.from-hover) .page:has(.blk.sel) svg .row { opacity: 1; } }
 .swatches { display: flex; flex-wrap: wrap; gap: 4px; }
 .sw { width: 26px; height: 26px; padding: 0; border: 1px solid var(--line); cursor: pointer; position: relative; display: block; }
 @media (hover: hover) { .sw:hover { border-color: var(--ink); background-blend-mode: normal; } }
@@ -525,7 +525,11 @@ body.pinching .tbar { display: none; }
 /* Desktop text editing stays over its page column. */
 .inline-copy { position:fixed; z-index:85; box-sizing:border-box; overflow:auto; padding:0; white-space:pre-wrap; overflow-wrap:anywhere; outline:1px solid var(--ink); user-select:text; }
 .desktop-copy-layer { position:fixed; z-index:85; overflow:clip; pointer-events:none; }
-.desktop-copy-layer .inline-copy { position:absolute; pointer-events:auto; }
+.desktop-copy-layer .inline-copy { position:absolute; pointer-events:auto; opacity:0; cursor:text; }
+.page-selection { position:absolute; inset:0; pointer-events:none; }
+.page-selection i { position:absolute; }
+.page-cursor { background:var(--page-ink); }
+.page-range { background:rgba(45,132,225,.28); }
 .inline-copy::selection, .inline-copy *::selection { background:#add5fc; color:#151515; }
 .copy-tools { position:fixed; z-index:90; display:flex; padding:3px; gap:2px; background:var(--bg); border:1px solid var(--ink); box-shadow:2px 2px 0 var(--ink); }
 .copy-tools[hidden] { display:none; }

@@ -1901,7 +1901,8 @@ function editOnPage(f, requested, point) {
     if (b.type==='quote' && key==='text' && info.editAreas?.length) {
       rect.height=Math.max(18,info.editAreas[0].y*scale);
     }
-    return { rect, scale, viewport: canvas.getBoundingClientRect() };
+    return { rect, scale, viewport: canvas.getBoundingClientRect(), page:anchor.closest('.page'), blockId:b.id,
+      handles:[...anchor.querySelectorAll('.rs')].map(handle=>handle.getBoundingClientRect()) };
   }
   const table=b.type==='table', heading=b.type==='heading'||b.type==='vheading', quote=b.type==='quote' && key==='text';
   const [r,c]=table ? key.split(':').map(Number) : [];

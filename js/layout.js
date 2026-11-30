@@ -692,8 +692,10 @@ export function pageDL(doc, si, pi, { editor = false, print = false, bleed = nul
     if (x0 >= W || x0 + bx.w <= 0) continue; // блок целиком на другой полосе разворота
     const its = r.items.map((it) => shift(it, x0, bx.y));
     // блок через корешок: каждая полоса рисует свою часть, обрезая по своему краю
-    if (x0 < 0 || x0 + bx.w > W) items.push({ t: 'group', clip: { x: 0, y: 0, w: W, h: L.sf.h }, items: its });
-    else items.push(...its);
+    const target = editor ? [] : items;
+    if (editor) items.push({ t:'editorBlock', id:bx.b.id, items:target });
+    if (x0 < 0 || x0 + bx.w > W) target.push({ t: 'group', clip: { x: 0, y: 0, w: W, h: L.sf.h }, items: its });
+    else target.push(...its);
   }
   if (L.sf.kind !== 'poster') items.push(...colontitles(doc, L, pi, pageCount(doc, si)).map((it) => (cdx ? shift(it, cdx, 0) : it)));
   return { L, E, items, info };

@@ -72,6 +72,9 @@ export function svgInner(items) {
         break;
       }
       case 'ph': out += ph(it); break;
+      case 'editorBlock':
+        out += '<g data-copy-id="'+esc(it.id).replace(/"/g,'&quot;')+'">'+svgInner(it.items)+'</g>';
+        break;
       case 'group': { // часть блока, обрезанная по краю полосы (общая сетка разворота)
         if (it.m) { out += `<g transform="matrix(${it.m.map(n).join(' ')})">${svgInner(it.items)}</g>`; break; } // повёрнутый блок
         const c = it.clip;

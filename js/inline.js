@@ -1,3 +1,4 @@
+import { pageCaret } from './page-caret.js?v=407f23c4';
 import { markerPath } from './bullets.js?v=407f23c4';
 // Edit one text column on the page. The project still stores ordinary mini-Markdown.
 import { parseInline } from './md.js?v=407f23c4';
@@ -124,16 +125,23 @@ export function editColumn({markerEm,source,geometry,paper,ink,font,fontSize,lea
   editor.setAttribute('aria-label', label);
   editor.innerHTML = source.split('\n').map(s => '<div>' + ((plain ? escape(s) : editableLine(s)) || '<br>') + '</div>').join('');
   const layer = document.createElement('div');
+  const caret = mobile ? null : pageCaret(editor,layer,vertical);
+  layer.style.setProperty('--page-ink',ink);
   function positionEditor() {
     const bounds = geometry();
     if (!bounds) return;
-    const { rect, scale, viewport } = bounds;
+    const { rect, scale, viewport, handles } = bounds;
+    // Holes in the hit surface leave the original resize controls usable at every zoom.
+    const pathRect=(x,y,w,h)=>`M ${x} ${y} h ${w} v ${h} h -${w} Z`;
+    const holes=handles.map(r=>pathRect(r.left-viewport.left,r.top-viewport.top,r.width,r.height));
+    layer.style.clipPath='path(evenodd, "'+[pathRect(0,0,viewport.width,viewport.height),...holes].join(' ')+'")';
     Object.assign(layer.style, {left:viewport.left+'px', top:viewport.top+'px',
       width:viewport.width+'px', height:viewport.height+'px'});
     Object.assign(editor.style, {left:(rect.left-viewport.left)+'px',
       top:(rect.top-viewport.top+(vertical ? rect.height : 0))+'px',
       width:(vertical ? rect.height : rect.width)+'px', height:(vertical ? rect.width : rect.height)+'px',
       fontSize:(fontSize*scale)+'px', lineHeight:(leading*scale)+'px'});
+    caret.update(bounds);
   }
   Object.assign(editor.style, {transform:vertical && !mobile ? 'rotate(-90deg)' : '', transformOrigin:'top left',
     fontWeight:bold ? 'bold':'normal', background:paper, color:ink, fontFamily:font, textAlign:align === 'force' ? 'justify' : align});
@@ -202,6 +210,7 @@ export function editColumn({markerEm,source,geometry,paper,ink,font,fontSize,lea
     window.visualViewport?.addEventListener('scroll',fitViewport);
   } else {
     layer.className = 'desktop-copy-layer';
+    layer.classList.toggle('from-hover',!!document.querySelector('.blk.sel:hover'));
     layer.append(editor); document.body.append(layer,bar);
     positionEditor();
   }
@@ -209,6 +218,7 @@ export function editColumn({markerEm,source,geometry,paper,ink,font,fontSize,lea
   let held, saved=position;
   const refresh = () => {
     const s = selection();
+    const painted=caret?.paint(s);
     if (mobile && s.rangeCount && editor.contains(s.anchorNode) && editor.contains(s.focusNode)) {
       saved={anchor:caretPoint(editor,s.anchorNode,s.anchorOffset),focus:caretPoint(editor,s.focusNode,s.focusOffset)};
     }
@@ -216,7 +226,7 @@ export function editColumn({markerEm,source,geometry,paper,ink,font,fontSize,lea
       bar.hidden = true; showMarkers(false); return;
     }
     held = s.getRangeAt(0).cloneRange();
-    const r = held.getBoundingClientRect();
+    const r = painted || held.getBoundingClientRect();
     bar.hidden = false;
     bar.style.left = Math.max(4, Math.min(innerWidth - bar.offsetWidth - 4, r.left)) + 'px';
     bar.style.top = (r.top > bar.offsetHeight + 5 ? r.top - bar.offsetHeight - 4 : r.bottom + 4) + 'px';
@@ -299,11 +309,9 @@ export function editColumn({markerEm,source,geometry,paper,ink,font,fontSize,lea
     editor.scrollTop=position.scroll;
   }
   if (point && !mobile) {
-    const pos = document.caretPositionFromPoint?.(point.x, point.y);
-    const range = pos ? null : document.caretRangeFromPoint?.(point.x, point.y);
-    const node = pos?.offsetNode || range?.startContainer;
-    if (node && editor.contains(node)) selection().collapse(node, pos?.offset ?? range.startOffset);
+    selection().collapse(...caret.nearest(point.x,point.y));
   }
+  refresh();
   document.addEventListener('selectionchange',refresh);
   document.addEventListener('pointerdown',outside,true);
   document.addEventListener('focusin',outside,true);
