@@ -135,6 +135,7 @@ export const EN = {
   'Колонка {n}': 'Column {n}',
   'Перетащи картинку': 'Drop an image',
   'Без названия': 'Untitled',
+  'Обратная сторона': 'Reverse side',
   'Постер': 'Poster',
   '1 · обложка': '1 · cover',
   '8 · задняя обложка': '8 · back cover',

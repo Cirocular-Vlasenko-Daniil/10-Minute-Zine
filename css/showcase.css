@@ -53,3 +53,7 @@ button {font:inherit;color:inherit;cursor:pointer}
 .filters[hidden] {display:none}
 #count {margin-left:auto}
 .credit {font:400 11px/1.5 UI,monospace;color:#56554b;margin:0 0 10px;overflow-wrap:anywhere}
+
+#reader-views { display:flex; gap:4px; padding:0 16px 10px; }
+#reader-views [aria-pressed="true"] { color:white; background:#211f1b; }
+#reader-views[hidden], #reader footer[hidden] { display:none; }

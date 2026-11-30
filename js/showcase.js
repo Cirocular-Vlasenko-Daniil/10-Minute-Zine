@@ -7,6 +7,10 @@ const reader = document.querySelector('#reader');
 const previous = reader.querySelector('#prev');
 const next = reader.querySelector('#next');
 const collections = {all:'Все', city:'Город', practice:'Практики', studio:'Мастерская'};
+const views = reader.querySelector('#reader-views');
+const pagesButton = reader.querySelector('#view-pages');
+const backButton = reader.querySelector('#view-back');
+const backLabel = edition => t(edition.back === 'poster' ? 'Постер' : 'Обратная сторона');
 let selected = 'all', reading, page;
 
 function renderShelf() {
@@ -27,7 +31,7 @@ function renderShelf() {
       <button class="stage ${e.mat}${e.square ? ' square' : ''}" data-read aria-label="${t('Читать')}: ${title}"><img src="library/${e.id}/1.webp" alt=""></button>
       <div class="meta">${collectionsEnabled && collections[e.collection] ? t(collections[e.collection])+' · ' : ''}${t(e.square ? 'Квадратный зин' : 'Зин из листа')} · ${t('8 страниц')}</div>
       <h3>${title}</h3>
-      <div class="actions"><button data-read>${t('Читать')} →</button><a href="editor.html?edition=${e.id}">${t('Открыть в редакторе')} ↗</a></div>
+      <div class="actions"><button data-read>${t('Читать')} →</button>${e.back ? `<button data-back>${backLabel(e)}</button>` : ''}<a href="editor.html?edition=${e.id}">${t('Открыть в редакторе')} ↗</a></div>
     </article>`;
   }).join('');
   // Treat editorial copy as text, including punctuation and literal angle brackets.
@@ -60,11 +64,22 @@ function renderShelf() {
   for (const [button,label] of [[previous,'Предыдущая страница'],[next,'Следующая страница']]) button.setAttribute('aria-label', t(label));
   document.querySelector('#close-reader').setAttribute('aria-label',t('Закрыть'));
 }
-function showPage(number) {
+function showPage(number, back = false) {
   page = Math.max(1, Math.min(8, number));
   const title = reading.title[getLang() === 'en' ? 1 : 0];
   reader.querySelector('#reader-title').textContent = title;
   const image = reader.querySelector('#page-image');
+  views.hidden = !reading.back;
+  pagesButton.textContent = t('Страницы');
+  backButton.textContent = backLabel(reading);
+  pagesButton.setAttribute('aria-pressed', String(!back));
+  backButton.setAttribute('aria-pressed', String(back));
+  reader.querySelector('footer').hidden = back;
+  if (back) {
+    image.alt = title + ' · ' + backLabel(reading);
+    image.src = 'library/' + reading.id + '/back.webp';
+    return;
+  }
   image.alt = title + ' · ' + t('Страница {n}', {n:page});
   image.src = 'library/' + reading.id + '/' + page + '.webp';
   reader.querySelector('#position').textContent = page + ' / 8';
@@ -79,16 +94,19 @@ filters.addEventListener('click', event => {
   filters.querySelector('[aria-pressed=true]').focus({preventScroll:true});
 });
 shelf.addEventListener('click', event => {
-  const card = event.target.closest('[data-read]')?.closest('[data-edition]');
+  const card = event.target.closest('[data-read],[data-back]')?.closest('[data-edition]');
   if (!card) return;
   reading = editions.find(e => e.id === card.dataset.edition);
-  showPage(1);
+  showPage(1, !!event.target.closest('[data-back]'));
   reader.showModal();
 });
+pagesButton.onclick = () => showPage(page);
+backButton.onclick = () => showPage(page, true);
 previous.onclick = () => showPage(page - 1);
 next.onclick = () => showPage(page + 1);
 reader.querySelector('#close-reader').onclick = () => reader.close();
 reader.addEventListener('keydown', event => {
+  if (backButton.getAttribute('aria-pressed') === 'true') return;
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
   event.preventDefault();
   showPage(page + (event.key === 'ArrowRight' ? 1 : -1));
