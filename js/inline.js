@@ -226,10 +226,18 @@ export function editColumn({markerEm,source,geometry,paper,ink,font,fontSize,lea
       bar.hidden = true; showMarkers(false); return;
     }
     held = s.getRangeAt(0).cloneRange();
+    if (caret && !painted) { bar.hidden=true; return; }
     const r = painted || held.getBoundingClientRect();
     bar.hidden = false;
-    bar.style.left = Math.max(4, Math.min(innerWidth - bar.offsetWidth - 4, r.left)) + 'px';
-    bar.style.top = (r.top > bar.offsetHeight + 5 ? r.top - bar.offsetHeight - 4 : r.bottom + 4) + 'px';
+    if(caret){
+      const {page:element, viewport:view}=geometry();
+      const page=element.getBoundingClientRect();
+      const left=Math.max(0,page.left,view.left), right=Math.min(innerWidth,page.right,view.right);
+      const top=Math.max(0,page.top,view.top), bottom=Math.min(innerHeight,page.bottom,view.bottom);
+      bar.style.left=Math.max(left,Math.min(right-bar.offsetWidth,r.left))+'px';
+      const above=r.top-bar.offsetHeight-4;
+      bar.style.top=Math.max(top,Math.min(bottom-bar.offsetHeight,above>=top?above:r.bottom+4))+'px';
+    }
   };
   const sync = () => {
     paintMarkers();

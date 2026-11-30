@@ -4,7 +4,7 @@ export function pageCaret(editor, layer, vertical) {
   const marks = document.createElement('div');
   marks.className = 'page-selection';
   layer.append(marks);
-  let glyphs = [], origin, bounds;
+  let glyphs = [], origin, bounds, visible;
 
   let rows=[];
   function indexRows() {
@@ -42,6 +42,12 @@ export function pageCaret(editor, layer, vertical) {
   }
   function update({page, blockId, rect, viewport}) {
     bounds=rect; origin=viewport; glyphs=[];
+    const pageBox=page.getBoundingClientRect();
+    visible={
+      left:Math.max(rect.left,pageBox.left,viewport.left), top:Math.max(rect.top,pageBox.top,viewport.top),
+      right:Math.min(rect.left+rect.width,pageBox.right,viewport.right),
+      bottom:Math.min(rect.top+rect.height,pageBox.bottom,viewport.bottom)
+    };
     const raw=indexRows();
     let cursor=0;
     for (const text of page.querySelectorAll('[data-copy-id="'+CSS.escape(blockId)+'"] text:not(.phl)')) {
@@ -53,23 +59,31 @@ export function pageCaret(editor, layer, vertical) {
       const skip=value.startsWith('— ') && !raw.slice(cursor).startsWith('— ') ? 2 : 0;
       const start=raw.indexOf(value.slice(skip),cursor);
       if (start<0 || !text.firstChild) continue;
-      const range=document.createRange();
+      const matrix=text.getScreenCTM();
+      if (!matrix) continue;
       for(let i=skip;i<value.length;) {
         const length=String.fromCodePoint(value.codePointAt(i)).length;
-        range.setStart(text.firstChild,i);range.setEnd(text.firstChild,i+length);
-        const r=range.getBoundingClientRect();
+        const extent=text.getExtentOfChar(i);
+        const p=new DOMPoint(extent.x,extent.y).matrixTransform(matrix);
+        const q=new DOMPoint(extent.x+extent.width,extent.y+extent.height).matrixTransform(matrix);
+        // Page text is horizontal or rotated by 90 degrees.
+        const r=new DOMRect(Math.min(p.x,q.x),Math.min(p.y,q.y),Math.abs(q.x-p.x),Math.abs(q.y-p.y));
         glyphs.push({at:start+i-skip,end:start+i-skip+length,r}); i+=length;
       }
       cursor=start+value.length-skip;
     }
   }
   function nearest(x,y) {
-    let at=0, best=Infinity;
+    let at=0, bestLine=Infinity, bestAlong=Infinity;
     for(const g of glyphs) {
-      const r=g.r, cross=vertical ? Math.max(r.left-x,0,x-r.right) : Math.max(r.top-y,0,y-r.bottom);
+      const r=g.r;
+      const cross=vertical ? Math.abs(x-(r.left+r.right)/2) : Math.abs(y-(r.top+r.bottom)/2);
       const a=vertical ? r.bottom : r.left, b=vertical ? r.top : r.right, p=vertical ? y : x;
-      const d=cross*cross+Math.min((a-p)**2,(b-p)**2);
-      if(d<best){best=d;at=Math.abs(a-p)<Math.abs(b-p)?g.at:g.end;}
+      const along=Math.min(Math.abs(a-p),Math.abs(b-p));
+      // Pick the line first. Dragging far past its end must not prefer a longer adjacent line.
+      if(cross<bestLine-0.5 || (Math.abs(cross-bestLine)<=0.5 && along<bestAlong)){
+        bestLine=cross; bestAlong=along; at=Math.abs(a-p)<Math.abs(b-p)?g.at:g.end;
+      }
     }
     return endpoint(at);
   }
@@ -78,6 +92,10 @@ export function pageCaret(editor, layer, vertical) {
     if (!bounds || !selection.rangeCount || !editor.contains(selection.anchorNode) || !editor.contains(selection.focusNode)) return;
     const a=offset(selection.anchorNode,selection.anchorOffset), b=offset(selection.focusNode,selection.focusOffset);
     const draw=(x,y,w,h,caret)=>{
+      const right=Math.min(x+w,visible.right), bottom=Math.min(y+h,visible.bottom);
+      x=Math.max(x,visible.left); y=Math.max(y,visible.top);
+      w=right-x; h=bottom-y;
+      if (w<=0 || h<=0) return;
       const el=document.createElement('i');
       el.className=caret?'page-cursor':'page-range';
       Object.assign(el.style,{left:(x-origin.left)+'px',top:(y-origin.top)+'px',width:w+'px',height:h+'px'});
