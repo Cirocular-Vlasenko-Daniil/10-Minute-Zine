@@ -76,7 +76,7 @@ figcaption { font: 400 12px 'UI'; color: var(--ink2); margin-top: 16px; }
   background: var(--ink); color: var(--bg); margin-bottom: 8px;
 }
 .steps b { font: 700 18px 'UI'; }
-.steps span { color: var(--ink2); font-size: 15px; }
+.steps li > span { color: var(--ink2); font-size: 15px; }
 
 /* как сложить */
 .fold-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
