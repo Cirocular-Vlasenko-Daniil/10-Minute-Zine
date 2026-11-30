@@ -231,7 +231,7 @@ export const colText = (b, c) => (c === 0 ? b.text : b['text' + (c + 1)]) || '';
 
 // Rows follow wrapped cell content. A row that cannot fit is flagged, never
 // split across the next block. All three renderers consume the same primitives.
-function layoutTable(b, { w, h }, T, bodyKey, ink, paper, width) {
+function layoutTable(b, { w, h }, T, fonts, ink, paper, width) {
   const style = T[b.size === 'body' || b.size === 'large' ? b.size : 'small'];
   const total = b.weights.reduce((sum, weight) => sum + weight, 0);
   const widths = b.weights.map(weight => w * weight / total);
@@ -248,7 +248,7 @@ function layoutTable(b, { w, h }, T, bodyKey, ink, paper, width) {
     const cells = row.map((value, c) => {
       const header = (r === 0 && b.header) || (c === 0 && b.rowheader);
       const reverse = header && b.headerstyle === 'reverse';
-      const key = bodyKey(!!header && (b.headerstyle ?? 'bold') === 'bold', false);
+      const key = fontKey(header ? fonts.heading : fonts.body, header && (b.headerstyle ?? 'bold') === 'bold', false);
       const align = header && b.headeralign && b.headeralign !== 'inherit' ? b.headeralign : b.align;
       const inner = Math.max(0, widths[c] - 2 * pad);
       const paras = value.split('\n').map(text => ({ kind: 'p', runs: [{ t: text }] }));
@@ -387,7 +387,7 @@ export function buildBlock(b, box, ctx) {
         chars: colInfo.reduce((a, c) => a + c.chars, 0), cap: cap * cols,
       };
     }
-    case 'table': return layoutTable(b, box, T, bk, C, ctx.knockFill, lineWidth(b.lineweight, ctx.format));
+    case 'table': return layoutTable(b, box, T, fonts, C, ctx.knockFill, lineWidth(b.lineweight, ctx.format));
     case 'field': return layoutField(b, box, C, lineWidth(b.lineweight, ctx.format));
     case 'quote': {
       const st = b.size === 'small' ? T.quoteS : b.size === 'large' ? T.quoteL : T.quote, sm = T.small;

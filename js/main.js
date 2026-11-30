@@ -4,7 +4,7 @@ import { editColumn, closeInline, refreshInline } from './inline.js?v=407f23c4';
 import * as M from './model.js?v=407f23c4';
 import { t as tr, getLang, bindLangSwitch } from './i18n.js?v=407f23c4';
 import { initAnalytics, track } from './analytics.js?v=407f23c4';
-import { fontKey, capHeight, xHeight, initFonts, ensureFont, fontList, hasFont, previewFont } from './fonts.js?v=407f23c4';
+import { fontKey, cssFont, capHeight, xHeight, initFonts, ensureFont, fontList, hasFont, previewFont } from './fonts.js?v=407f23c4';
 import { pageDL, pageLayout, cellAt } from './layout.js?v=407f23c4';
 import { randomPalette } from './palette.js?v=407f23c4';
 import { pageSVG, svgInner } from './render.js?v=407f23c4';
@@ -1905,15 +1905,15 @@ function editOnPage(f, requested, point) {
   const [r,c]=table ? key.split(':').map(Number) : [];
   const header=table && ((!r && b.header)||(!c && b.rowheader));
   const reversed=header && b.headerstyle==='reverse' || b.knock;
-  const headline=heading || quote, font=S.doc.fonts[headline ? 'heading':'body'];
+  const headline=heading || quote || header, font=S.doc.fonts[headline ? 'heading':'body'];
   const st=heading ? L.T.h[b.size] || L.T.h.L : quote ? ({small:L.T.quoteS,large:L.T.quoteL}[b.size] || L.T.quote) :
     key==='caption' || key==='by' ? L.T.small : L.T[b.size] || (table ? L.T.small : L.T.body);
   const ink=S.doc.colors[b.color==='accent'?'accent':'ink'];
   const source=table ? b.cells[r][c] : b[key] || '';
   const field=()=>insp.querySelector(table ? '[data-cell="'+key+'"]' : '[data-prop="'+key+'"]');
-  const keyFont=fontKey(font,false,false);
+  const keyFont=fontKey(font,header && (b.headerstyle ?? 'bold')==='bold',false);
   editColumn({geometry, markerEm:markerHeight(xHeight(keyFont),capHeight(keyFont)), source, point, mobile,
-    bold:heading || header && (b.headerstyle || 'bold')==='bold', angle:M.textAngle(b),
+    bold:heading || header && cssFont(keyFont).weight===700, angle:M.textAngle(b),
     plain:table, lists:b.type==='text', single:key==='by',
     paper:reversed ? ink : S.doc.paper, ink:reversed ? S.doc.paper : (key==='by'||key==='caption' ? S.doc.colors.meta || ink : ink),
     font:'zf-'+font, fontSize:st.size, leading:st.lead,
