@@ -362,9 +362,10 @@ body.dnd .page svg .row { opacity: 1; }
 .st-foot .grow { flex: 1; }
 .st-install { display: none; }
 body.can-install .st-install { display: inline-block; }
-/* Общие колонки для рядов A и Letter, в том числе в инспекторе. */
-.seg.bsizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
-.seg.bsizes button { min-width: 0; margin: 0; }
+/* Три размера A и два размера Letter заполняют по целому ряду. */
+.seg.bsizes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
+.seg.bsizes button { grid-column: span 2; min-width: 0; margin: 0; }
+.seg.bsizes button:nth-child(n+4) { grid-column: span 3; }
 .st-card .note, .fld .note { font-size: 11px; line-height: 1.4; color: var(--ink2); }
 
 /* выбор шрифта: названия набраны самими шрифтами */
