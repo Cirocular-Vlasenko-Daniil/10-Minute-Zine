@@ -321,5 +321,15 @@
    "b": "jetbrains-mono-b.ttf"
   },
   "license": "jetbrains-mono-OFL.txt"
+ },
+ {
+  "id": "zine-scriptorium",
+  "name": "Zine Scriptorium",
+  "role": "heading",
+  "cat": "display",
+  "files": {
+   "r": "zine-scriptorium-r.ttf"
+  },
+  "license": "zine-scriptorium-OFL.txt"
  }
 ]

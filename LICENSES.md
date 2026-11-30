@@ -7,16 +7,17 @@
 
 ## Шрифты / Fonts
 
-Все шрифты — из Google Fonts, по лицензии SIL Open Font License 1.1. Шрифтовые данные не изменены;
+Кроме указанного ниже производного шрифта, все шрифты — из Google Fonts, по лицензии SIL Open Font License 1.1. Шрифтовые данные не изменены;
 к некоторым файлам в конце дописаны нулевые байты, чтобы их читал PDF-движок (tools/fontfix.py).
 При выгрузке PDF в документ встраивается подмножество глифов (для типографии — контуры букв) — лицензия это разрешает.
 
-All fonts come from Google Fonts under the SIL Open Font License 1.1. Font data is unchanged;
+Except for the derivative noted below, all fonts come from Google Fonts under the SIL Open Font License 1.1. Font data is unchanged;
 some files have trailing zero bytes appended so the PDF engine can read them (tools/fontfix.py).
 Exported PDFs embed glyph subsets (or glyph outlines for print shops), which the license permits.
 
 | Шрифт / Font | Лицензия | Правообладатель / Copyright | Текст лицензии |
 |---|---|---|---|
+| Zine Scriptorium | SIL OFL 1.1 | Производный от [Ponomar](https://github.com/slavonic/Ponomar), The Ponomar Project Authors. Готические варианты ss02 назначены по умолчанию; семейство переименовано. | `fonts/licenses/zine-scriptorium-OFL.txt` |
 | IBM Plex Sans | SIL OFL 1.1 | Copyright © 2017 IBM Corp. with Reserved Font Name "Plex" | `fonts/licenses/ibm-plex-sans-OFL.txt` |
 | Inter | SIL OFL 1.1 | Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter) | `fonts/licenses/inter-OFL.txt` |
 | Onest | SIL OFL 1.1 | Copyright 2021 The Onest Project Authors (https://github.com/googlefonts/onest) | `fonts/licenses/onest-OFL.txt` |
