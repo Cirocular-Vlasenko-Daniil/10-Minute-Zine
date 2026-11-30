@@ -11,7 +11,7 @@ let selected = 'all', reading, page;
 
 function renderShelf() {
   const en = getLang() === 'en', lang = en ? 1 : 0;
-  document.title = t('Библиотека зинов') + ' — 10 minute zine';
+  document.title = t('Витрина зинов — 10 minute zine');
   document.querySelector('.logo').href = en ? './' : 'ru/';
   document.querySelector('#contact').href = en ? 'contact.html' : 'ru/contact.html';
   filters.setAttribute('aria-label', t('Коллекции'));

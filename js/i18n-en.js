@@ -1,9 +1,11 @@
 // Английские строки интерфейса. Ключ — русская строка из кода или разметки (data-i18n).
 export const EN = {
   'Дата создания': 'Created',
-  'Библиотека <em>зинов</em>': 'Zine <em>library</em>',
-  'Библиотека': 'Library',
-  'Библиотека зинов': 'Zine library',
+  'Витрина <em>зинов</em>': 'Zine <em>library</em>',
+  'Полистай «Зин за 10 минут» или открой его копию в редакторе, чтобы посмотреть, как собраны страницы.': 'Flip through A Zine in Ten Minutes, or open a copy in the editor to see how the pages fit together.',
+  'Посмотреть зин': 'View the zine',
+  'Витрина зинов': 'Library',
+  'Витрина зинов — 10 minute zine': 'Zine library — 10 minute zine',
   'Маленькие издания из одного листа. Листайте онлайн или откройте свою копию в редакторе.': 'Small publications made from a single sheet. Read online or open your own copy in the editor.',
   'В редактор ↗': 'Editor ↗',
   'Коллекции': 'Collections',
