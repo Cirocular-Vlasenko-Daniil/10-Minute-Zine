@@ -6,32 +6,13 @@
   <link rel="icon" href="favicon.svg"><link rel="stylesheet" href="css/landing.css"><link rel="stylesheet" href="css/showcase.css">
 </head>
 <body>
-<header class="bar"><a class="logo" href="ru/"><i></i>10 minute zine</a><a class="bar-cta" href="editor.html">В редактор ↗</a></header>
+<header class="bar"><a class="logo" href="ru/"><i></i>10 minute zine</a><div class="bar-right"><div class="lang" aria-label="Language"><button type="button" data-lang="ru">RU</button><button type="button" data-lang="en">EN</button></div><a data-i18n class="bar-cta" href="editor.html">В редактор ↗</a></div></header>
 <main class="showcase">
-  <div class="masthead"><h1>Витрина <em>зинов</em></h1><p>Маленькие издания из одного листа. Листайте онлайн или скачайте копию, чтобы сделать свою версию.</p></div>
-  <div class="catalog-head"><h2>Коллекция</h2><span>3 издания</span></div>
-  <div class="shelf">
-    <article data-edition="walk">
-      <button class="stage meadow" data-read aria-label="Читать «Атлас прогулки»"><img src="gallery/walk/1.webp" alt="Квадратная салатовая обложка с картой из концентрических линий"></button>
-      <div class="meta">Квадратный зин · 8 страниц</div><h3>Атлас прогулки</h3>
-      <p>Шесть заданий, чтобы пройти знакомый квартал другим маршрутом.</p>
-      <div class="actions"><button data-read>Читать <span>→</span></button><a href="gallery/walk.zine" download>Скачать .zine ↓</a></div>
-    </article>
-    <article data-edition="sound">
-      <button class="stage rose" data-read aria-label="Читать «Дневник шума»"><img src="gallery/sound/1.webp" alt="Коралловая обложка с диском из растровых точек"></button>
-      <div class="meta">Зин из листа · 8 страниц</div><h3>Дневник шума</h3>
-      <p>Упражнения на слух: найти ритм улицы и записать минуту тишины.</p>
-      <div class="actions"><button data-read>Читать <span>→</span></button><a href="gallery/sound.zine" download>Скачать .zine ↓</a></div>
-    </article>
-    <article data-edition="guide">
-      <button class="stage lilac" data-read aria-label="Читать «Зин за десять минут»"><img src="gallery/guide/1.webp" alt="Обложка примера из редактора с растровой фотографией"></button>
-      <div class="meta">Зин из листа · 8 страниц</div><h3>Зин за десять минут</h3>
-      <p>Пример из редактора: как сверстать, напечатать и сложить первый зин.</p>
-      <div class="actions"><button data-read>Читать <span>→</span></button><a href="samples/ru.zine" download>Скачать .zine ↓</a></div>
-    </article>
-  </div>
-  <aside class="submissions"><div><h2>Предложить свой зин</h2><p>Пришлите файл .zine и пару строк о работе. Издания для витрины отбираются вручную.</p></div><a href="ru/contact.html">Контакты →</a></aside>
-  <p class="prototype-note">Макет коллекции: «Атлас прогулки» и «Дневник шума» — демонстрационные работы.</p>
+  <div class="masthead"><h1 data-i18n>Витрина <em>зинов</em></h1><p data-i18n>Маленькие издания из одного листа. Листайте онлайн или откройте свою копию в редакторе.</p></div>
+  <div class="catalog-head"><div class="filters" role="group" aria-label="Коллекции"></div><span id="count" aria-live="polite"></span></div>
+  <div class="shelf"></div>
+  <aside class="submissions"><div><h2 data-i18n>Предложить свой зин</h2><p data-i18n>Пришлите файл .zine и пару строк о работе. Издания для витрины отбираются вручную.</p></div><a id="contact" data-i18n href="ru/contact.html">Контакты →</a></aside>
+  <p class="prototype-note" data-i18n>Демонстрационная коллекция. Издания представлены на русском языке.</p>
 </main>
 <dialog id="reader" aria-labelledby="reader-title">
   <header><h2 id="reader-title"></h2><button id="close-reader" aria-label="Закрыть читалку">Закрыть ×</button></header>

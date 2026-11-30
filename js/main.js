@@ -1,3 +1,4 @@
+import { editionFile } from './editions.js?v=407f23c4';
 import { markerHeight } from './bullets.js?v=407f23c4';
 import { editColumn, closeInline, refreshInline } from './inline.js?v=407f23c4';
 import * as M from './model.js?v=407f23c4';
@@ -2490,14 +2491,21 @@ async function loadDoc(doc) {
   renderAll();
 }
 
+async function loadEditionFile(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  const data = await response.json();
+  for (const [id, asset] of Object.entries(data.assets || {})) {
+    registerAsset(id, asset);
+    await store.set('asset:' + id, asset);
+  }
+  await loadDoc(M.normalize(data.doc));
+}
+
 // Пример — готовый зин из samples/<язык>.zine; если файл недоступен, собираем встроенный
 async function loadSample() {
   try {
-    const r = await fetch(`samples/${getLang()}.zine`);
-    if (!r.ok) throw new Error(r.status);
-    const data = await r.json();
-    for (const [id, a] of Object.entries(data.assets || {})) { registerAsset(id, a); store.set('asset:' + id, a); }
-    await loadDoc(M.normalize(data.doc));
+    await loadEditionFile(`samples/${getLang()}.zine`);
   } catch (err) {
     console.warn('sample file failed, using built-in', err);
     const id = makeSampleAsset();
@@ -2591,6 +2599,15 @@ initAnalytics();
     await loadDoc(doc);
     commit();
     $('#saved').textContent = tr('сохранено');
+  } else if (store.galleryCopy) {
+    try {
+      await loadEditionFile(editionFile(store.galleryCopy.id));
+      commit();
+    } catch (error) {
+      console.warn('Gallery copy unavailable', error);
+      await loadDoc(M.blankDoc());
+      toast(tr('Не удалось открыть копию из витрины'), true);
+    }
   } else {
     await loadSample();
   }
@@ -2599,7 +2616,7 @@ initAnalytics();
   const sw = 'serviceWorker' in navigator && ((location.protocol === 'https:' && !/itch\.zone$/.test(location.hostname)) || /[?&]sw\b/.test(location.search));
   if (sw) navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('offline mode unavailable', err));
   // при запуске — выбор: продолжить или новый проект (для скриншотов и встраивания — ?nostart)
-  if (!/[?&]nostart\b/.test(location.search)) openStart();
+  if (!store.galleryCopy && !/[?&]nostart\b/.test(location.search)) openStart();
   // на сенсорном экране один раз подсказываем главный жест
   try {
     if (touchMode() && !localStorage.getItem('zine-hint-draw')) {
