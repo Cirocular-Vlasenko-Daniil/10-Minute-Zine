@@ -54,9 +54,20 @@ def transcript(doc, english):
     return '\n'.join(sections)
 
 
-def build_editions(root, site, version):
+def read_catalog(root):
     source = (root / 'js/editions.js').read_text()
     catalog, _ = json.JSONDecoder().raw_decode(source.split('export const editions = ', 1)[1])
+    return catalog
+
+
+def cover_stack(catalog):
+    slugs = [escape(item['id']) for item in catalog]
+    images = ''.join(f'<img src="/library/{slug}/1.webp" width="680" height="962" alt="" loading="lazy">' for slug in slugs[:3])
+    return f'<div class="library-pages" data-covers="{" ".join(slugs)}" aria-hidden="true">{images}</div>'
+
+
+def build_editions(root, site, version):
+    catalog = read_catalog(root)
     template = Template((root / 'site-src/edition.html').read_text())
     links, paths = [], ['/library.html']
     for item in catalog:

@@ -39,14 +39,23 @@
     <a class="library-feature" href="/library.html">
       <div class="library-copy">
         <h3 class="library-title" data-i18n><span>Витрина</span> <em>зинов</em></h3>
-        <p data-i18n>Полистай «Зин за 10 минут» или открой его копию в редакторе, чтобы посмотреть, как собраны страницы.</p>
-        <span class="library-link"><span data-i18n>Посмотреть зин</span> <span aria-hidden="true">→</span></span>
+        <p data-i18n>Полистай авторские зины или открой копию в редакторе, чтобы посмотреть, как собраны страницы.</p>
+        <span class="library-link"><span data-i18n>Открыть витрину</span> <span aria-hidden="true">→</span></span>
       </div>
-      <div class="library-pages" aria-hidden="true">
-        <img src="/library/guide/2.webp" width="680" height="962" alt="" loading="lazy">
-        <img src="/library/guide/1.webp" width="680" height="962" alt="" loading="lazy">
-      </div>
+      {{LIBRARY_COVERS}}
     </a>
+    <script>
+      {
+        const stack = document.querySelector('.library-pages');
+        const pool = stack.dataset.covers.split(' ');
+        for (const [i, cover] of [...stack.children].entries()) {
+          const pick = i + Math.floor(Math.random() * (pool.length - i));
+          [pool[i], pool[pick]] = [pool[pick], pool[i]];
+          const src = '/library/' + pool[i] + '/1.webp';
+          if (cover.getAttribute('src') !== src) cover.src = src;
+        }
+      }
+    </script>
   </section>
 
   <section class="fold" id="fold">

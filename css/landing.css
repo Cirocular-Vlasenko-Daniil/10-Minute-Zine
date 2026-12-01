@@ -159,8 +159,10 @@ figcaption { font: 400 12px 'UI'; color: var(--ink2); margin-top: 16px; }
   grid-area: 1 / 1; width: clamp(100px, 12vw, 156px); height: auto;
   border: 1px solid var(--ink); box-shadow: 3px 4px 0 #2b2b2b33;
 }
-.library-pages img:first-child { transform: translateX(35%) rotate(8deg); }
-.library-pages img:last-child { transform: translateX(-34%) rotate(-6deg); }
+.library-pages img:nth-child(1) { transform: translate(-56%, -2%) rotate(-13deg); }
+.library-pages img:nth-child(2) { transform: translate(54%, -1%) rotate(11deg); }
+.library-pages img:nth-child(3) { transform: translateY(5%) rotate(-3deg); }
+.library-pages img:only-child { transform: rotate(-4deg); }
 @media (max-width: 600px) {
   .library-feature { grid-template-columns: 1fr; }
   .library-pages { grid-row: 1; border-left: 0; border-bottom: 1px solid var(--ink); }

@@ -2,8 +2,8 @@
 export const EN = {
   'Дата создания': 'Created',
   'Витрина <em>зинов</em>': 'Zine <em>library</em>',
-  'Полистай «Зин за 10 минут» или открой его копию в редакторе, чтобы посмотреть, как собраны страницы.': 'Flip through A Zine in Ten Minutes, or open a copy in the editor to see how the pages fit together.',
-  'Посмотреть зин': 'View the zine',
+  'Полистай авторские зины или открой копию в редакторе, чтобы посмотреть, как собраны страницы.': 'Browse the zines or open a copy in the editor to see how the pages fit together.',
+  'Открыть витрину': 'Browse the library',
   '<span>Витрина</span> <em>зинов</em>': '<em>Library</em>',
   'Витрина зинов': 'Library',
   'Витрина зинов — 10 minute zine': 'Zine library — 10 minute zine',

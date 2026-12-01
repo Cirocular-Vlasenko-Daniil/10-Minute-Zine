@@ -66,14 +66,23 @@
     <a class="library-feature" href="/library.html">
       <div class="library-copy">
         <h3 class="library-title"><span>Витрина</span> <em>зинов</em></h3>
-        <p>Полистай «Зин за 10 минут» или открой его копию в редакторе, чтобы посмотреть, как собраны страницы.</p>
-        <span class="library-link"><span>Посмотреть зин</span> <span aria-hidden="true">→</span></span>
+        <p>Полистай авторские зины или открой копию в редакторе, чтобы посмотреть, как собраны страницы.</p>
+        <span class="library-link"><span>Открыть витрину</span> <span aria-hidden="true">→</span></span>
       </div>
-      <div class="library-pages" aria-hidden="true">
-        <img src="/library/guide/2.webp" width="680" height="962" alt="" loading="lazy">
-        <img src="/library/guide/1.webp" width="680" height="962" alt="" loading="lazy">
-      </div>
+      <div class="library-pages" data-covers="300-days preparing guide" aria-hidden="true"><img src="/library/300-days/1.webp" width="680" height="962" alt="" loading="lazy"><img src="/library/preparing/1.webp" width="680" height="962" alt="" loading="lazy"><img src="/library/guide/1.webp" width="680" height="962" alt="" loading="lazy"></div>
     </a>
+    <script>
+      {
+        const stack = document.querySelector('.library-pages');
+        const pool = stack.dataset.covers.split(' ');
+        for (const [i, cover] of [...stack.children].entries()) {
+          const pick = i + Math.floor(Math.random() * (pool.length - i));
+          [pool[i], pool[pick]] = [pool[pick], pool[i]];
+          const src = '/library/' + pool[i] + '/1.webp';
+          if (cover.getAttribute('src') !== src) cover.src = src;
+        }
+      }
+    </script>
   </section>
 
   <section class="fold" id="fold">
