@@ -56,7 +56,7 @@ function renderShelf() {
     }
     if (description) {
       const p = document.createElement('p');
-      p.textContent = description;
+      p.textContent = description.split('\n\n')[0];
       actions.before(p);
     }
   }

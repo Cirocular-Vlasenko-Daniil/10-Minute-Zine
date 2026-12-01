@@ -6,6 +6,7 @@
 3. Кладёт настройки кэша и типов файлов для Netlify / Cloudflare Pages (_headers) и Apache (.htaccess).
 Запуск: python3 tools/package.py
 """
+import unicodedata
 import pathlib, shutil, subprocess, sys, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -114,7 +115,7 @@ def main():
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
         for p in sorted(OUT.rglob("*")):
             if p.is_file():
-                zf.write(p, p.relative_to(OUT))
+                zf.write(p, unicodedata.normalize('NFC', p.relative_to(OUT).as_posix()))
     files = [p for p in OUT.rglob("*") if p.is_file()]
     size = sum(p.stat().st_size for p in files)
     print(f"dist/10minutezine/: {len(files)} файлов, {size / 1024 / 1024:.1f} МБ · архив {z.stat().st_size / 1024 / 1024:.1f} МБ")

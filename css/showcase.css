@@ -67,3 +67,6 @@ button {font:inherit;color:inherit;cursor:pointer}
 .edition-table {overflow-x:auto}
 .edition td,.edition th {padding:4px 10px;border:1px solid var(--line)}
 @media(max-width:550px){.edition-intro {grid-template-columns:1fr}.edition-intro img {width:36%}}
+
+.sky {--mat:#cbdde8;--tilt:-4deg}
+.shelf article > p, .edition-intro p {white-space:pre-line}
