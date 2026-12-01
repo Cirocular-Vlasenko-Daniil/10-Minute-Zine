@@ -9,6 +9,22 @@ export const collectionsEnabled = false;
 // lang — язык оригинала; file нужен, если .zine лежит не в library/<id>.zine.
 export const editions = [
   {
+    "id": "preparing",
+    "lang": "ru",
+    "file": "library/Preparing EP/Preparing....zine",
+    "back": "poster",
+    "collection": "studio",
+    "mat": "rose",
+    "title": [
+      "Preparing...",
+      "Preparing..."
+    ],
+    "desc": [
+      "Как звучат гонки во дворе и что общего у картины «Move» с гитарным риффом? Фрагменты интервью Loudness Blog о записи EP «Preparing...» проекта pixel in space. Музыка — pixel in space, дизайн — Даниил Власенко.",
+      "What do street races sound like, and how did a painting called Move inspire a guitar riff? Excerpts from a Loudness Blog interview on the making of the Preparing... EP. Music by pixel in space; design by Daniil Vlasenko."
+    ]
+  },
+  {
     "id": "guide",
     "lang": "ru",
     "file": "samples/ru.zine",
