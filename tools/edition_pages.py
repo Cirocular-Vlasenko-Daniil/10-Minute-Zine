@@ -84,11 +84,17 @@ def build_editions(root, site, version):
         original = root / item.get('file', f'library/{slug}.zine')
         doc = json.loads(original.read_text())['doc']
         author = escape(item.get('author', ''))
+        if item.get('authorUrl'):
+            url = item['authorUrl']
+            if not re.match(r'^https?://[^/\s]+', url) or not author:
+                raise ValueError(f'Invalid author link for {slug}')
+            author = f'<a href="{escape(url)}" rel="author">{author}</a>'
         created = escape(item.get('created', ''))
         credit = ' · '.join(v for v in (author, created) if v)
         page = template.substitute(
             title=title, lang=escape(lang), home='/' if english else '/ru/',
             canonical=site + path, version=version, id=slug, description=escape(description),
+            summary=escape(description.split("\n\n")[0]), share="Share" if english else "Поделиться",
             library='Library' if english else 'Витрина зинов',
             read='Read' if english else 'Читать', edit='Open in editor' if english else 'Открыть в редакторе',
             text_label='Zine text' if english else 'Текст зина',
@@ -96,7 +102,14 @@ def build_editions(root, site, version):
         directory = root / path.strip('/')
         directory.mkdir(exist_ok=True)
         (directory / 'index.html').write_text(page)
-        links.append(f'<a href="{path}">{title}</a>')
+        card_title = escape(item['title'][0])
+        card_desc = item.get('desc', '')
+        if isinstance(card_desc, list):
+            card_desc = card_desc[0]
+        excerpt = escape(card_desc.split('\n\n')[0])
+        links.append(f'<article><a class="stage {escape(item["mat"])}" href="{path}" aria-label="{card_title}">'
+                     f'<img src="{path}1.webp" alt=""></a><h3><a href="{path}">{card_title}</a></h3>'
+                     + (f'<div class="credit">{credit}</div>' if credit else '') + f'<p>{excerpt}</p></article>')
         paths.append(path)
     library = root / 'library.html'
     html = library.read_text()

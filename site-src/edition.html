@@ -4,6 +4,11 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>$title — 10 minute zine</title>
   <meta name="description" content="$description">
+  <meta property="og:title" content="$title">
+  <meta property="og:description" content="$summary">
+  <meta property="og:image" content="${canonical}1.webp">
+  <meta property="og:url" content="$canonical">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="$canonical">
   <link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/css/landing.css?v=$version">
   <link rel="stylesheet" href="/css/showcase.css?v=$version">
@@ -15,10 +20,11 @@
     <header class="edition-intro">
       <img src="1.webp" width="680" height="962" alt="">
       <div><h1>$title</h1>$credit<p>$description</p>
-        <div class="actions"><a class="edition-read" href="/library.html?read=$id">$read →</a><a href="/editor.html?edition=$id">$edit ↗</a></div>
+        <div class="actions"><a class="edition-read" href="/library.html?read=$id">$read →</a><a href="/editor.html?edition=$id">$edit ↗</a><button hidden type="button" data-share="$canonical" data-title="$title">$share</button></div>
       </div>
     </header>
     <details><summary>$text_label</summary>$transcript</details>
   </article>
 </main>
+<script type="module" src="/js/share.js?v=$version"></script>
 </body></html>

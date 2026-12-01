@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 JS = sorted((ROOT / "js").glob("*.js"))
 
 IMPORT = re.compile(r"""(from\s+'\./[\w-]+\.js)(\?v=[0-9a-f]+)?(')""")
-MAIN = re.compile(r'(src="js/(?:main|showcase)\.js)(\?v=[0-9a-f]+)?(")')
+MAIN = re.compile(r'(src="js/(?:main|showcase|share)\.js)(\?v=[0-9a-f]+)?(")')
 CSS_LINK = re.compile(r'(href="/?css/[\w-]+\.css)(\?v=[0-9a-f]+)?(")')
 CSS = sorted((ROOT / "css").glob("*.css"))
 

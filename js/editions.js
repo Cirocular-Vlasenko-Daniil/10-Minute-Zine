@@ -20,6 +20,7 @@ export const editions = [
       "Robot David Galaxy Zine"
     ],
     "author": "Сhugadart",
+    "authorUrl": "https://t.me/the_chugadart",
     "desc": [
       "Есть ли у андроида душа? Иллюстрированный англоязычный зин о культуре, вере и духе искусственного интеллекта.",
       "Can an android have a soul? An illustrated zine about culture, faith and the spirit of artificial intelligence."
