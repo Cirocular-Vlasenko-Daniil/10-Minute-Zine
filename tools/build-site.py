@@ -12,6 +12,7 @@
 import html, json, pathlib, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from edition_pages import build_editions
 import stamp as js_stamp  # метка версии в адресах модулей
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -235,6 +236,8 @@ def build():
                 for l2, p2 in paths.items():
                     sm.append(f'    <xhtml:link rel="alternate" hreflang="{l2}" href="{SITE}{p2}"/>')
             sm.append("  </url>")
+    for path in build_editions(ROOT, SITE, JSV):
+        sm.append(f"  <url><loc>{SITE}{path}</loc></url>")
     sm.append("</urlset>")
     (ROOT / "sitemap.xml").write_text("\n".join(sm) + "\n", encoding="utf-8")
     print("ok sitemap.xml")

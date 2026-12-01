@@ -54,3 +54,16 @@ button {font:inherit;color:inherit;cursor:pointer}
 #reader-views { display:flex; gap:4px; padding:0 16px 10px; }
 #reader-views [aria-pressed="true"] { color:white; background:#211f1b; }
 #reader-views[hidden], #reader footer[hidden] { display:none; }
+
+.edition {max-width:900px;padding:0 max(4vw,18px) 64px}
+.edition-intro {display:grid;grid-template-columns:minmax(110px,32%) 1fr;align-items:center;gap:clamp(20px,5vw,64px);padding:40px 0}
+.edition-intro img {width:100%;height:auto;box-shadow:4px 6px 12px #211f1b30}
+.edition h1 {font:700 clamp(32px,5vw,64px)/1 Text,sans-serif;letter-spacing:-.045em;margin:0}
+.edition-read {padding:10px 16px;background:#211f1b;color:white;text-decoration:none}
+.edition summary {cursor:pointer;padding:18px 0;border-block:1px solid;font:700 20px Text,sans-serif}
+.edition details section {padding:22px 0;max-width:68ch}
+.edition details h2 {margin:0 0 12px}
+.edition details p,.edition td,.edition th {white-space:pre-line;overflow-wrap:anywhere}
+.edition-table {overflow-x:auto}
+.edition td,.edition th {padding:4px 10px;border:1px solid var(--line)}
+@media(max-width:550px){.edition-intro {grid-template-columns:1fr}.edition-intro img {width:36%}}

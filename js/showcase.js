@@ -30,7 +30,7 @@ function renderShelf() {
     return `<article data-edition="${e.id}">
       <button class="stage ${e.mat}${e.square ? ' square' : ''}" data-read aria-label="${t('Читать')}: ${title}"><img src="library/${e.id}/1.webp" alt=""></button>
       <div class="meta">${collectionsEnabled && collections[e.collection] ? t(collections[e.collection])+' · ' : ''}${t(e.square ? 'Квадратный зин' : 'Зин из листа')} · ${t('8 страниц')}</div>
-      <h3>${title}</h3>
+      <h3><a href="library/${e.id}/">${title}</a></h3>
       <div class="actions"><button data-read>${t('Читать')} →</button><a href="editor.html?edition=${e.id}">${t('Открыть в редакторе')} ↗</a></div>
     </article>`;
   }).join('');
@@ -113,3 +113,8 @@ reader.addEventListener('keydown', event => {
 });
 bindLangSwitch(document.querySelector('.lang'), renderShelf);
 renderShelf();
+
+const requested = new URLSearchParams(location.search).get('read');
+if (requested && editions.some(edition => edition.id === requested)) {
+  shelf.querySelector(`[data-edition="${CSS.escape(requested)}"] [data-read]`).click();
+}
