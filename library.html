@@ -20,7 +20,7 @@
 <dialog id="reader" aria-labelledby="reader-title">
   <header><h2 id="reader-title"></h2><button id="close-reader" aria-label="Закрыть читалку">Закрыть ×</button></header>
   <div id="reader-views" hidden><button type="button" id="view-pages"></button><button type="button" id="view-back"></button></div>
-  <div class="reading-page"><img id="page-image" alt=""></div>
+  <div class="reading-page"><div class="reader-book"><img id="page-image" alt=""><img id="facing-page" alt="" hidden></div></div>
   <footer><button id="prev" aria-label="Предыдущая страница">←</button><output aria-live="polite" id="position"></output><button id="next" aria-label="Следующая страница">→</button></footer>
 </dialog>
 <script type="module" src="js/showcase.js"></script>
