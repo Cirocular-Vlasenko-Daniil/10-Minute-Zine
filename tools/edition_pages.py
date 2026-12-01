@@ -94,7 +94,8 @@ def build_editions(root, site, version):
         page = template.substitute(
             title=title, lang=escape(lang), home='/' if english else '/ru/',
             canonical=site + path, version=version, id=slug, description=escape(description),
-            summary=escape(description.split("\n\n")[0]), share="Share" if english else "Поделиться",
+            search_title=escape(item["searchTitle"]) if item.get("searchTitle") else title,
+            summary=escape(item.get("searchDescription") or description.split("\n\n")[0]), share="Share" if english else "Поделиться",
             library='Library' if english else 'Витрина зинов',
             read='Read' if english else 'Читать', edit='Open in editor' if english else 'Открыть в редакторе',
             text_label='Zine text' if english else 'Текст зина',
