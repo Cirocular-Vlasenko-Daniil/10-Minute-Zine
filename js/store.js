@@ -1,8 +1,13 @@
+import { editions } from './editions.js?v=407f23c4';
 // IndexedDB: документ и картинки хранятся раздельно, чтобы не переписывать мегабайты на каждое нажатие
 
+// Autosave each gallery copy independently; never replace the regular draft.
+const copyId = new URLSearchParams(location.search).get('edition');
+export const galleryCopy = editions.find(edition => edition.id === copyId);
+const dbName = galleryCopy ? 'list-zine-copy-' + galleryCopy.id : 'list-zine';
 let dbp;
 const db = () => (dbp ||= new Promise((res, rej) => {
-  const r = indexedDB.open('list-zine', 1); // старое рабочее имя проекта — не меняем, иначе пропадут черновики
+  const r = indexedDB.open(dbName, 1); // старое рабочее имя проекта — не меняем, иначе пропадут черновики
   r.onupgradeneeded = () => r.result.createObjectStore('kv');
   r.onsuccess = () => res(r.result);
   r.onerror = () => rej(r.error);

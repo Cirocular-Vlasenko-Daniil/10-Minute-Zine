@@ -1,7 +1,7 @@
 // Display list -> SVG (редактор, превью листа, миниатюры)
 
-import { cssFont } from './fonts.js?v=1eb64202';
-import { assets, fitRect, ditherURL, blurURL, srcOf } from './images.js?v=1eb64202';
+import { cssFont } from './fonts.js?v=407f23c4';
+import { assets, fitRect, ditherURL, blurURL, srcOf } from './images.js?v=407f23c4';
 
 const n = (v) => +v.toFixed(3);
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -44,7 +44,10 @@ export function svgInner(items) {
     switch (it.t) {
       case 'text': {
         const f = cssFont(it.key);
-        out += `<text x="${n(it.x)}" y="${n(it.y)}" font-family="${f.family}" font-weight="${f.weight}" font-style="${f.style}" font-size="${n(it.size)}" fill="${it.fill}">${esc(it.s)}</text>`;
+        // пробелы в начале и подряд — неразрывными: обычные браузер в SVG схлопывает (xml:space
+        // современный Chrome не учитывает); во всех наших шрифтах ширина у них одинаковая
+        const txt = esc(it.s).replace(/^ +| {2,}/g, (m) => '\u00a0'.repeat(m.length));
+        out += `<text x="${n(it.x)}" y="${n(it.y)}" font-family="${f.family}" font-weight="${f.weight}" font-style="${f.style}" font-size="${n(it.size)}" fill="${it.fill}">${txt}</text>`;
         break;
       }
       case 'rect':
@@ -54,7 +57,7 @@ export function svgInner(items) {
         out += `<line x1="${n(it.x1)}" y1="${n(it.y1)}" x2="${n(it.x2)}" y2="${n(it.y2)}" stroke="${it.stroke}" stroke-width="${n(it.w)}"${it.dash ? ` stroke-dasharray="${it.dash.map(n).join(' ')}"` : ''}/>`;
         break;
       case 'path':
-        out += `<path transform="translate(${n(it.x)} ${n(it.y)})" d="${it.d}" fill="${it.fill}"/>`;
+        out += `<path transform="translate(${n(it.x)} ${n(it.y)})" d="${it.d}" fill="${it.fill || 'none'}"${it.stroke ? ` stroke="${it.stroke}" stroke-width="${n(it.width)}"` : ''}/>`;
         break;
       case 'image': {
         // clip — видимая часть (общий фон обложек шире полосы); вложенный svg обрезает по своим границам
@@ -69,6 +72,9 @@ export function svgInner(items) {
         break;
       }
       case 'ph': out += ph(it); break;
+      case 'editorBlock':
+        out += '<g data-copy-id="'+esc(it.id).replace(/"/g,'&quot;')+'">'+svgInner(it.items)+'</g>';
+        break;
       case 'group': { // часть блока, обрезанная по краю полосы (общая сетка разворота)
         if (it.m) { out += `<g transform="matrix(${it.m.map(n).join(' ')})">${svgInner(it.items)}</g>`; break; } // повёрнутый блок
         const c = it.clip;

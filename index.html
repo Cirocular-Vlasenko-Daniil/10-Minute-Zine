@@ -26,14 +26,15 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/css/landing.css?v=1eb64202">
+<link rel="stylesheet" href="/css/landing.css?v=407f23c4">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "10 minute zine", "alternateName": "Free online zine maker", "url": "https://10minutezine.com/", "description": "Make a zine online for free in 10 minutes. One page zine template and maker for an 8-page mini zine: print-ready PDF for A4 or US Letter — print, fold, cut. No sign-up, no ads.", "applicationCategory": "DesignApplication", "operatingSystem": "Any (web browser)", "browserRequirements": "Requires JavaScript", "inLanguage": ["en", "ru"], "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "image": "https://10minutezine.com/img/og-en.png", "author": {"@type": "Person", "name": "Daniil Vlasenko", "url": "https://github.com/Cirocular-Vlasenko-Daniil"}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "en", "mainEntity": [{"@type": "Question", "name": "How do I make a zine online for free?", "acceptedAnswer": {"@type": "Answer", "text": "Open the editor — there’s nothing to install and no account to create. Add headings, text and images to ready-made blocks, download the print-ready PDF, then print, fold and cut. The whole zine takes about ten minutes."}}, {"@type": "Question", "name": "What is a one page zine?", "acceptedAnswer": {"@type": "Answer", "text": "A tiny eight-page booklet folded from a single sheet of paper with one cut. It’s the classic format for DIY zines, comics and flyers."}}, {"@type": "Question", "name": "What paper size do I need?", "acceptedAnswer": {"@type": "Answer", "text": "A4 or US Letter for a pocket-size zine, A3 for bigger pages. The editor lays the pages out on the sheet for you."}}, {"@type": "Question", "name": "Can I print it at home?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, any printer works. Margins leave room for printers that can’t print to the edge. Print at 100% scale."}}, {"@type": "Question", "name": "Is it free? Do I need an account?", "acceptedAnswer": {"@type": "Answer", "text": "It’s free, with no sign-up and no ads. Your zine is stored in your browser — nothing is uploaded."}}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "en", "mainEntity": [{"@type": "Question", "name": "What is a zine?", "acceptedAnswer": {"@type": "Answer", "text": "A zine is a small, self-published booklet. It can hold a comic, poems, photographs or game rules. One simple format folds a single sheet of paper into eight pages with just one cut."}}, {"@type": "Question", "name": "How do I make a zine online for free?", "acceptedAnswer": {"@type": "Answer", "text": "Open the editor — there’s nothing to install and no account to create. Add headings, text and images to ready-made blocks, download the print-ready PDF, then print, fold and cut. The whole zine takes about ten minutes."}}, {"@type": "Question", "name": "What paper size do I need?", "acceptedAnswer": {"@type": "Answer", "text": "A4 or US Letter for a pocket-size zine, A3 for bigger pages. The editor lays the pages out on the sheet for you."}}, {"@type": "Question", "name": "Can I make a zine for a tabletop roleplaying game (TTRPG)?", "acceptedAnswer": {"@type": "Answer", "text": "Absolutely! A one-sheet zine is a handy format for short adventures, random event tables, dungeon maps, location descriptions and player reference sheets. Add what you need in the editor, download the PDF and print it. You’ll have a pocket-sized booklet to bring to the table."}}, {"@type": "Question", "name": "Can I print it at home?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, any printer works. Margins leave room for printers that can’t print to the edge. Print at 100% scale."}}, {"@type": "Question", "name": "Is it free? Do I need an account?", "acceptedAnswer": {"@type": "Answer", "text": "It’s free, with no sign-up and no ads. Your zine is stored in your browser — nothing is uploaded."}}]}</script>
 </head>
 <body>
 <header class="bar">
   <a class="logo" href="/"><i></i>10 minute zine</a>
   <div class="bar-right">
+    <a href="/library.html">Library</a>
     <nav class="lang" aria-label="Language"><a href="/ru/" hreflang="ru" data-lang="ru">RU</a><a href="/" hreflang="en" data-lang="en" class="on" aria-current="page">EN</a></nav>
     <a class="bar-cta" href="/editor.html">Make a zine →</a>
   </div>
@@ -62,6 +63,26 @@
       <li><b>Print</b><span>Any printer, A4 or US Letter, 100% scale. Or take the file to a print shop.</span></li>
       <li><b>Fold</b><span>Three folds and one cut — and you’re holding an eight-page zine.</span></li>
     </ol>
+    <a class="library-feature" href="/library.html">
+      <div class="library-copy">
+        <h3 class="library-title"><em>Library</em></h3>
+        <p>Browse the zines or open a copy in the editor to see how the pages fit together.</p>
+        <span class="library-link"><span>Browse the library</span> <span aria-hidden="true">→</span></span>
+      </div>
+      <div class="library-pages" data-covers="300-days preparing guide" aria-hidden="true"><img src="/library/300-days/1.webp" width="680" height="962" alt="" loading="lazy"><img src="/library/preparing/1.webp" width="680" height="962" alt="" loading="lazy"><img src="/library/guide/1.webp" width="680" height="962" alt="" loading="lazy"></div>
+    </a>
+    <script>
+      {
+        const stack = document.querySelector('.library-pages');
+        const pool = stack.dataset.covers.split(' ');
+        for (const [i, cover] of [...stack.children].entries()) {
+          const pick = i + Math.floor(Math.random() * (pool.length - i));
+          [pool[i], pool[pick]] = [pool[pick], pool[i]];
+          const src = '/library/' + pool[i] + '/1.webp';
+          if (cover.getAttribute('src') !== src) cover.src = src;
+        }
+      }
+    </script>
   </section>
 
   <section class="fold" id="fold">
@@ -107,9 +128,10 @@
   <section class="faq">
     <h2>FAQ</h2>
     <dl>
+      <div><dt>What is a zine?</dt><dd>A zine is a small, self-published booklet. It can hold a comic, poems, photographs or game rules. One simple format folds a single sheet of paper into eight pages with just one cut.</dd></div>
       <div><dt>How do I make a zine online for free?</dt><dd>Open the editor — there’s nothing to install and no account to create. Add headings, text and images to ready-made blocks, download the print-ready PDF, then print, fold and cut. The whole zine takes about ten minutes.</dd></div>
-      <div><dt>What is a one page zine?</dt><dd>A tiny eight-page booklet folded from a single sheet of paper with one cut. It’s the classic format for DIY zines, comics and flyers.</dd></div>
       <div><dt>What paper size do I need?</dt><dd>A4 or US Letter for a pocket-size zine, A3 for bigger pages. The editor lays the pages out on the sheet for you.</dd></div>
+      <div><dt>Can I make a zine for a tabletop roleplaying game (TTRPG)?</dt><dd>Absolutely! A one-sheet zine is a handy format for short adventures, random event tables, dungeon maps, location descriptions and player reference sheets. Add what you need in the editor, download the PDF and print it. You’ll have a pocket-sized booklet to bring to the table.</dd></div>
       <div><dt>Can I print it at home?</dt><dd>Yes, any printer works. Margins leave room for printers that can’t print to the edge. Print at 100% scale.</dd></div>
       <div><dt>Is it free? Do I need an account?</dt><dd>It’s free, with no sign-up and no ads. Your zine is stored in your browser — nothing is uploaded.</dd></div>
     </dl>
@@ -135,7 +157,7 @@
 
 <footer class="foot">
   <span>10 minute zine</span>
-  <span><a href="#support">Support</a> · <span>Anonymous stats, no cookies</span> · <a href="/LICENSES.md">Licenses</a></span>
+  <span><a href="https://boosty.to/cirocular/donate" rel="noopener">Support</a> · <span>Anonymous stats, no cookies</span> · <a href="/LICENSES.md">Licenses</a></span>
 </footer>
 <script>
 (function () {
@@ -150,7 +172,7 @@
 })();
 </script>
 <script type="module">
-  import { initAnalytics } from '/js/analytics.js?v=1eb64202';
+  import { initAnalytics } from '/js/analytics.js?v=407f23c4';
   initAnalytics();
 </script>
 </body>

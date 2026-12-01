@@ -5,6 +5,7 @@
 Старый User-Agent заставляет Google Fonts отдавать TTF (нужен для встраивания в PDF).
 """
 import json, re, pathlib, urllib.request
+from scriptorium import register as register_scriptorium
 from fontfix import fix  # пустой глиф на границе файла ломает fontkit
 
 # cat — группа в списке шрифтов: sans гротески, serif антиквы, display акцидентные, hand рукописные, mono моноширинные
@@ -82,4 +83,5 @@ for fid, gname, role, cat in FONTS:
     registry.append({"id": fid, "name": gname, "role": role, "cat": cat, "files": files, "license": lic})
     print(fid, sorted(files))
 
+registry.append(register_scriptorium(root))
 (root / "fonts.json").write_text(json.dumps(registry, ensure_ascii=False, indent=1))

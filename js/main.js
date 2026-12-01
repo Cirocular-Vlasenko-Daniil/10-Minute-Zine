@@ -1,16 +1,19 @@
-import * as M from './model.js?v=1eb64202';
-import { t as tr, getLang, bindLangSwitch } from './i18n.js?v=1eb64202';
-import { initAnalytics, track } from './analytics.js?v=1eb64202';
-import { initFonts, ensureFont, fontList, hasFont, previewFont } from './fonts.js?v=1eb64202';
-import { pageDL, pageLayout, cellAt } from './layout.js?v=1eb64202';
-import { randomPalette } from './palette.js?v=1eb64202';
-import { pageSVG, svgInner } from './render.js?v=1eb64202';
-import { assets, importImage, registerAsset, setOnReady, makeSampleAsset, effectiveDpi, dimsOf, containZoom } from './images.js?v=1eb64202';
-import { pagesZip } from './raster.js?v=1eb64202';
-import { buildPDF } from './pdf.js?v=1eb64202';
-import { htmlToMd, looksLikeMd } from './md.js?v=1eb64202';
-import { flowMarkdown } from './flow.js?v=1eb64202';
-import * as store from './store.js?v=1eb64202';
+import { editionFile } from './editions.js?v=407f23c4';
+import { markerHeight } from './bullets.js?v=407f23c4';
+import { editColumn, closeInline, refreshInline } from './inline.js?v=407f23c4';
+import * as M from './model.js?v=407f23c4';
+import { t as tr, getLang, bindLangSwitch } from './i18n.js?v=407f23c4';
+import { initAnalytics, track } from './analytics.js?v=407f23c4';
+import { fontKey, cssFont, capHeight, xHeight, initFonts, ensureFont, fontList, hasFont, previewFont } from './fonts.js?v=407f23c4';
+import { pageDL, pageLayout, cellAt } from './layout.js?v=407f23c4';
+import { randomPalette } from './palette.js?v=407f23c4';
+import { pageSVG, svgInner } from './render.js?v=407f23c4';
+import { assets, importImage, registerAsset, setOnReady, makeSampleAsset, effectiveDpi, dimsOf, containZoom } from './images.js?v=407f23c4';
+import { pagesZip } from './raster.js?v=407f23c4';
+import { buildPDF } from './pdf.js?v=407f23c4';
+import { htmlToMd, looksLikeMd } from './md.js?v=407f23c4';
+import { flowMarkdown } from './flow.js?v=407f23c4';
+import * as store from './store.js?v=407f23c4';
 
 const $ = (s) => document.querySelector(s);
 const S = { doc: null, side: 0, page: 0, sel: null, view: 'pages', info: {} };
@@ -20,11 +23,15 @@ const canvas = $('#canvas'), nav = $('#nav'), insp = $('#inspector');
 const ICONS = {
   heading: ['########', '########', '...##...', '...##...', '...##...', '...##...', '...##...', '........'],
   text: ['########', '........', '########', '........', '########', '........', '#####...', '........'],
+  field: ['#..#..#.', '########', '#..#..#.', '#..#..#.', '########', '#..#..#.', '#..#..#.', '########'],
+  table: ['########', '#..#...#', '########', '#..#...#', '########', '#..#...#', '########', '........'],
   quote: ['##......', '##.#####', '##......', '##.#####', '##......', '##.###..', '##......', '........'],
   image: ['########', '#......#', '#.##...#', '#.##...#', '#....#.#', '#...####', '########', '........'],
   imagecap: ['########', '#.#....#', '#...#..#', '#..#####', '########', '........', '#####...', '........'],
   divider: ['........', '........', '........', '#.#.#.#.', '........', '........', '........', '........'],
   qr: ['###..###', '#.#.##.#', '###..###', '..#.#...', '#.##..#.', '###.#.#.', '#.#..##.', '###.#..#'],
+  duplicate: ['######..', '#....#..', '#.######', '#.#....#', '#.#....#', '###....#', '..#....#', '..######'],
+  inherit: ['.#......', '.#......', '.#..#...', '.#####..', '....#...', '........', '........', '........'],
   left: ['########', '........', '#####...', '........', '#######.', '........', '####....', '........'],
   center: ['########', '........', '.######.', '........', '########', '........', '..####..', '........'],
   right: ['########', '........', '...#####', '........', '.#######', '........', '....####', '........'],
@@ -33,9 +40,6 @@ const ICONS = {
   // вертикальные — те же значки, повёрнутые на 90° против часовой (заполняются ниже)
   spacer: ['##....##', '#......#', '........', '........', '........', '........', '#......#', '##....##'],
 };
-const rotCCW = (g) => g.map((_, y) => g.map((r) => r[7 - y]).join(''));
-ICONS.vheading = rotCCW(ICONS.heading);
-ICONS.vtext = rotCCW(ICONS.text);
 const pix = (g) => `<svg class="ic" viewBox="0 0 8 8" shape-rendering="crispEdges">${g
   .map((r, y) => [...r].map((c, x) => (c === '#' ? `<rect x="${x}" y="${y}" width="1" height="1"/>` : '')).join('')).join('')}</svg>`;
 const icon = (t) => pix(ICONS[t]);
@@ -43,6 +47,9 @@ const icon = (t) => pix(ICONS[t]);
 // Значки разделов свойств (плитки карусели на телефоне и планшете); ключ — название раздела
 const SEC_ICONS = {
   'Текст': ICONS.text,
+  'Заголовки': ['########', '########', '##..#..#', '########', '##..#..#', '##..#..#', '########', '........'],
+  'Таблица': ICONS.table,
+  'Поле': ICONS.field,
   'Вид': ICONS.center,
   'Цвет': ['...#....', '...##...', '..####..', '.######.', '.######.', '########', '.######.', '..####..'],
   'Размер': ['###..###', '#......#', '#......#', '........', '........', '#......#', '#......#', '###..###'],
@@ -138,6 +145,7 @@ function renderView() {
   raf = requestAnimationFrame(() => { renderStage(); renderNav(); updateMeter(); });
 }
 function renderAll() {
+  closeInline();
   renderTop();
   renderPalette();
   renderStage();
@@ -149,8 +157,11 @@ function renderTop() {
   const d = S.doc;
   if (document.activeElement !== $('#title')) $('#title').value = d.title;
   const typ = { zine: tr('зин'), poster: tr('постер'), none: tr('пусто') };
-  $('#sideTabs').innerHTML = [0, 1].map((i) =>
-    `<button data-side="${i}" class="${S.side === i ? 'on' : ''}">${i ? 'B' : 'A'}${isMobile() ? '' : ' · ' + typ[d.sides[i].type]}</button>`).join('');
+  // брошюра — одна «сторона»: вместо A/B — формат и число страниц
+  $('#sideTabs').innerHTML = d.sides[0].type === 'booklet'
+    ? `<button data-side="0" class="on">${tr('Брошюра')} · ${M.bookletSize(d).name} · ${tr('{n} стр.', { n: M.pageCount(d, 0) })}</button>`
+    : [0, 1].map((i) =>
+      `<button data-side="${i}" class="${S.side === i ? 'on' : ''}">${i ? 'B' : 'A'}${isMobile() ? '' : ' · ' + typ[d.sides[i].type]}</button>`).join('');
   document.querySelectorAll('#viewTabs button').forEach((b) => b.classList.toggle('on', b.dataset.view === S.view));
   updateUndo();
 }
@@ -219,7 +230,73 @@ function fitScale(w, h, padX = isMobile() ? 24 : 64, padY = isMobile() ? 44 : 90
   return Math.max(0.5, Math.min((r.width - padX) / w, (r.height - padY) / h));
 }
 
+// Desktop shortcuts belong to the canvas, not the properties sidebar.
+const copyBar = document.createElement('div');
+copyBar.className = 'block-copy-tools';
+copyBar.setAttribute('role', 'group');
+copyBar.hidden = true;
+canvas.after(copyBar);
+
+function renderCopyBar() {
+  const b = sel()?.block;
+  copyBar.hidden = touchMode() || S.view !== 'pages' || b?.type !== 'text';
+  if (copyBar.hidden) return;
+  copyBar.setAttribute('aria-label', tr('Текст'));
+  const sizes = [['small', 'Мелкий'], ['body', 'Основной'], ['large', 'Крупный']];
+  const sizesHTML = sizes.map(([v, name]) =>
+    `<option value="${v}" ${v === b.size ? 'selected' : ''}>${tr(name)}</option>`).join('');
+  const aligns = [['left','Слева'], ['center','Центр'], ['right','Справа'], ['justify','По ширине'], ['force','По формату']];
+  const controls = aligns.map(([v, name]) => {
+    const active = v === (b.align || 'left');
+    return `<button data-quick-align="${v}" aria-label="${tr(name)}" title="${tr(name)}" aria-pressed="${active}" class="${active ? 'on' : ''}">${icon(v)}</button>`;
+  }).join('');
+  const align = b.align || 'left';
+  const choices = aligns.map(([v,name]) => `<option value="${v}" ${v === align ? 'selected' : ''}>${tr(name)}</option>`).join('');
+  copyBar.innerHTML = `<label class="quick-size"><span>${tr('Кегль')}</span><b class="size-symbol" aria-hidden="true">A ▾</b><select data-quick-size aria-label="${tr('Кегль')}">${sizesHTML}</select></label>
+    <div class="seg sm" ${alignRotation(b)} role="group" aria-label="${tr('Выключка')}">${controls}</div>
+    <label class="quick-align-menu" ${alignRotation(b)} title="${tr('Выключка')}">${icon(align)}<span aria-hidden="true">▾</span><select data-align-menu aria-label="${tr('Выключка')}">${choices}</select></label>
+    <span class="copy-count"></span>`;
+}
+// Work in screen coordinates: zoom changes the frame, not the size of the controls.
+function placeCopyBar() {
+  if (copyBar.hidden) return;
+  const block = canvas.querySelector('.blk.sel');
+  if (!block) { copyBar.hidden = true; return; }
+  const box = block.getBoundingClientRect();
+  const area = canvas.getBoundingClientRect();
+  const info = S.info[block.dataset.id];
+  const count = copyBar.querySelector('.copy-count');
+  count.textContent = info?.cap != null ? tr('{a} / ~{b} зн.', {a:info.chars,b:info.cap}) : '';
+  count.classList.toggle('over', !!info?.overflow);
+  count.title = info?.overflow ? tr('не влезает') : count.textContent;
+  const width = Math.min(box.width, 580, area.width - 4);
+  copyBar.style.width = width + 'px';
+  copyBar.classList.toggle('mini', width < 125);
+  copyBar.dataset.layout = width < 235 ? 'narrow' : width < 390 ? 'compact' : 'wide';
+  const x = Math.max(area.left + 2, Math.min(box.left, area.right - copyBar.offsetWidth - 2));
+  const below = box.bottom + 6;
+  const above = block.querySelector('.grip').getBoundingClientRect().top - copyBar.offsetHeight - 2;
+  const y = below + copyBar.offsetHeight <= area.bottom || above < area.top ? below : above;
+  copyBar.style.left = (x - area.left) + 'px';
+  copyBar.style.top = (y - area.top) + 'px';
+  copyBar.style.visibility = y < area.top || y + copyBar.offsetHeight > area.bottom ||
+    box.right < area.left || box.left > area.right ? 'hidden' : '';
+  block.classList.toggle('integrated-count', !copyBar.style.visibility && !!count.textContent);
+}
+canvas.addEventListener('scroll', placeCopyBar, {passive:true});
+copyBar.addEventListener('change', e => {
+  if (e.target.matches('[data-quick-size]')) setProp('size', e.target.value);
+  if (e.target.matches('[data-align-menu]')) setProp('align', e.target.value);
+});
+copyBar.addEventListener('click', e => {
+  const button = e.target.closest('button');
+  if (!button || !sel()) return;
+  if (button.dataset.quickAlign) setProp('align', button.dataset.quickAlign);
+});
+
 function renderStage() {
+  canvas.classList.remove('scroll');
+  renderCopyBar();
   const sd = side();
   if (sd.type === 'none' || S.view === 'sheet') { S.zoom = null; applyZoom(); }
   if (sd.type === 'none') {
@@ -283,6 +360,8 @@ function applyZoom() {
   if (!spr) return;
   spr.style.transformOrigin = z ? '0 0' : '';
   spr.style.transform = z ? `translate(${z.tx}px, ${z.ty}px) scale(${z.z})` : '';
+  placeCopyBar();
+  refreshInline();
 }
 // Масштаб z, сдвиг t; лента не уезжает с экрана больше чем наполовину
 function setZoom(z, tx, ty) {
@@ -366,7 +445,7 @@ function panZoom(e) {
 }
 
 // Компьютер: Ctrl/⌘ + колесо (и щипок на тачпаде) — масштаб у курсора; колесо без них двигает увеличенную
-canvas.addEventListener('wheel', (e) => {
+function canvasWheel(e) {
   if (S.view !== 'pages' || !canvas.querySelector('.spread')) return;
   if (e.ctrlKey || e.metaKey) {
     e.preventDefault();
@@ -377,6 +456,10 @@ canvas.addEventListener('wheel', (e) => {
     return;
   }
   if (S.zoom) { e.preventDefault(); setZoom(S.zoom.z, S.zoom.tx - e.deltaX, S.zoom.ty - e.deltaY); }
+}
+canvas.addEventListener('wheel', canvasWheel, { passive: false });
+document.addEventListener('wheel', e => {
+  if ((e.ctrlKey || e.metaKey) && e.target.closest('.desktop-copy-layer')) canvasWheel(e);
 }, { passive: false });
 
 // Общая сетка на узком экране: где начинается видимая область, чтобы половина листа стояла по центру
@@ -476,7 +559,7 @@ function drawDraft() {
 const buzz = (ms) => { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(ms); };
 
 // ---------- касание: панель действий над выделенным блоком ----------
-const COLOR_TYPES = new Set(['heading', 'vheading', 'text', 'vtext', 'quote', 'divider', 'qr']);
+const COLOR_TYPES = new Set(['heading', 'text', 'quote', 'table', 'field', 'divider', 'qr']);
 function placeTbar() {
   const el = canvas.querySelector('.blk.sel'), f = sel();
   if (!el || !f) return;
@@ -484,7 +567,10 @@ function placeTbar() {
   const color = COLOR_TYPES.has(b.type) || (img && b.filter === 'dither');
   const bar = document.createElement('div');
   bar.className = 'tbar';
-  bar.innerHTML = `<button data-tb="edit">${img && !b.asset ? tr('Картинка…') : tr('Изменить')}</button><button data-tb="size">${tr('Размер')}</button>${color ? `<button data-tb="color">${tr('Цвет')}</button>` : ''}<button data-act="dup" aria-label="${tr('Дублировать')}">⧉</button><button data-act="del" aria-label="${tr('Удалить')}">✕</button>`;
+  const objectAction = resumeCopy.get(b)?.objectAction;
+  const editLabel = objectAction ? tr(objectAction) : copyBlocks.has(b.type) ? tr('Править текст') :
+    img && !b.asset ? tr('Картинка…') : tr('Изменить');
+  bar.innerHTML = `<button data-tb="edit">${editLabel}</button><button data-tb="size">${tr('Размер')}</button>${color ? `<button data-tb="color">${tr('Цвет')}</button>` : ''}<button data-act="dup" aria-label="${tr('Дублировать')}" title="${tr('Дублировать')}">${icon('duplicate')}</button><button data-act="del" aria-label="${tr('Удалить')}">✕</button>`;
   canvas.appendChild(bar);
   const cr = canvas.getBoundingClientRect(), br = el.getBoundingClientRect(), w = bar.offsetWidth, h = bar.offsetHeight;
   // над ярлыком блока; не помещается — под блоком (ниже счётчика знаков); совсем никак — поверх блока
@@ -513,6 +599,9 @@ function tbAct(k) {
   const f = sel();
   if (!f) return;
   const b = f.block;
+  if (k === 'edit' && resumeCopy.get(b)?.objectAction === 'Картинка…') return act('pickImg');
+  if (k === 'edit' && resumeCopy.get(b)?.objectAction === 'Ссылка') return openPart('body',true);
+  if (k === 'edit' && copyBlocks.has(b.type)) return editOnPage(f);
   if (k === 'edit' && (b.type === 'image' || b.type === 'imagecap') && !b.asset) return act('pickImg');
   if (k === 'edit') return openPart('body', true);
   openPart(k);
@@ -529,8 +618,8 @@ function draftRect(type, si, pi, r) {
   return M.canRect(L.page, L.sf, rr) ? rr : M.placeAt(L.page, L.sf, type, w, h, r.x, r.y);
 }
 
-// Плитки меню рядами: заголовки, тексты, служебные — горизонтальный, вертикальный, картинка в каждом ряду
-const MENU_ORDER = ['heading', 'vheading', 'image', 'text', 'vtext', 'imagecap', 'quote', 'divider', 'qr'];
+// Порядок инструментов в меню добавления на сенсорном экране.
+const MENU_ORDER = ['heading', 'image', 'text', 'imagecap', 'quote', 'table', 'field', 'divider', 'qr'];
 function openMenu() {
   const d = S.draft, si = d ? d.si : S.side, pi = d ? d.pi : S.page;
   const why = lim(si, pi);
@@ -566,6 +655,7 @@ $('#tmenu').addEventListener('click', (e) => {
   if (!addBlock(type, si, pi, null, {}, r)) return;
   // сразу к делу: картинке — выбор файла, тексту — поле ввода
   if (type === 'image' || type === 'imagecap') act('pickImg');
+  else if (copyBlocks.has(type) && type !== 'qr') editOnPage(sel());
   else if (type !== 'divider') openPart('body', true);
 });
 
@@ -626,8 +716,26 @@ function holdOrPan(e, id, payload, label) {
   window.addEventListener('pointercancel', stop);
 }
 
+// Полоса, которую у квадратного зина отрезают и выбрасывают: штриховка ниже рабочей части + линия отреза
+function stripSVG(SW, SH, y0) {
+  if (SH - y0 < 0.01) return '';
+  return `<defs><pattern id="strip" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="3" stroke="#b9b9b9" stroke-width="0.35"/></pattern></defs>
+    <rect x="0" y="${y0}" width="${SW}" height="${SH - y0}" fill="url(#strip)"/>
+    <line x1="0" y1="${y0}" x2="${SW}" y2="${y0}" stroke="#2b2b2b" stroke-width="0.3" stroke-dasharray="2.5 1.5"/>
+    <text x="${SW / 2}" y="${y0 + (SH - y0) / 2}" font-size="${Math.min(6, (SH - y0) / 6)}" text-anchor="middle" dominant-baseline="middle" fill="#7a7a7a" font-family="system-ui, sans-serif">${tr('отрезать перед сгибом')}</text>`;
+}
+
 function renderSheet(sf) {
   const sd = side();
+  if (sd.type === 'poster' && M.isSquare(S.doc)) { // оборот квадратного зина: постер в рабочей части листа
+    const [SW, SH] = M.FORMATS[S.doc.format].sheet, k = fitScale(SW, SH);
+    const { items } = pageDL(S.doc, S.side, 0);
+    canvas.innerHTML = `<div class="sheetwrap"><div class="sheet" style="width:${px(SW * k)}px;height:${px(SH * k)}px;background:${S.doc.paper}">
+      <svg viewBox="0 0 ${SW} ${SH}" preserveAspectRatio="none" xml:space="preserve"><rect width="${SW}" height="${SH}" fill="${S.doc.paper}"/>${svgInner(items)}${stripSVG(SW, SH, sf.h)}</svg>
+      <div class="slot" data-goto="0" style="left:0;top:0;width:100%;height:${(sf.h / SH) * 100}%"></div></div>
+      <div class="legend" style="max-width:${SW * k}px"><div class="note">${tr('Постер на обороте квадратного зина · {f} · печать с переворотом по короткому краю', { f: S.doc.format })}</div></div></div>`;
+    return;
+  }
   if (sd.type === 'poster') {
     const k = fitScale(sf.w, sf.h);
     const { items } = pageDL(S.doc, S.side, 0);
@@ -635,6 +743,7 @@ function renderSheet(sf) {
       <div class="slot" data-goto="0" style="inset:0"></div></div><div class="legend" style="max-width:${sf.w * k}px"><div class="note">${tr('Постер · {f} · так он уйдёт в печать', { f: S.doc.format })}</div></div></div>`;
     return;
   }
+  if (sd.type === 'booklet') return renderBookletSheets(sf);
   const [SW, SH] = M.FORMATS[S.doc.format].sheet;
   const k = fitScale(SW, SH);
   let g = '', slots = '';
@@ -645,12 +754,48 @@ function renderSheet(sf) {
     slots += `<div class="slot${rot ? ' rot' : ''}" data-goto="${pi}" style="left:${(x / SW) * 100}%;top:${(y / SH) * 100}%;width:${(sf.w / SW) * 100}%;height:${(sf.h / SH) * 100}%"><span>${pi + 1}</span></div>`;
   }
   const guide = (x1, y1, x2, y2, dash, col) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="0.25" stroke-dasharray="${dash}"/>`;
-  const lines = [1, 2, 3].map((i) => guide(sf.w * i, 0, sf.w * i, SH, '0.5 1', '#9a9a9a')).join('')
-    + guide(0, SH / 2, sf.w, SH / 2, '0.5 1', '#9a9a9a') + guide(sf.w * 3, SH / 2, SW, SH / 2, '0.5 1', '#9a9a9a')
-    + guide(sf.w, SH / 2, sf.w * 3, SH / 2, '2 1', '#2b2b2b');
+  const sq = sf.kind === 'square', AH = 2 * sf.h, cy = sf.h; // у квадратного зина рабочая часть — верх листа
+  const lines = [1, 2, 3].map((i) => guide(sf.w * i, 0, sf.w * i, AH, '0.5 1', '#9a9a9a')).join('')
+    + guide(0, cy, sf.w, cy, '0.5 1', '#9a9a9a') + guide(sf.w * 3, cy, SW, cy, '0.5 1', '#9a9a9a')
+    + guide(sf.w, cy, sf.w * 3, cy, '2 1', '#2b2b2b') + (sq ? stripSVG(SW, SH, AH) : '');
+  const note = sq
+    ? tr('Лист {f} · квадратные страницы · сначала отрезать нижнюю полосу, потом складывать как обычно · верхний ряд вверх ногами — так и нужно', { f: S.doc.format })
+    : tr('Лист {f} · верхний ряд печатается вверх ногами — так и нужно', { f: S.doc.format });
   canvas.innerHTML = `<div class="sheetwrap"><div class="sheet" style="width:${px(SW * k)}px;height:${px(SH * k)}px;background:${S.doc.paper}">
     <svg viewBox="0 0 ${SW} ${SH}" preserveAspectRatio="none" xml:space="preserve"><rect width="${SW}" height="${SH}" fill="${S.doc.paper}"/>${g}${lines}</svg>${slots}</div>
-    <div class="legend" style="max-width:${SW * k}px"><div class="keys"><span><i></i>${tr('разрез')}</span><span><i class="d"></i>${tr('сгибы')}</span></div><div class="note">${tr('Лист {f} · верхний ряд печатается вверх ногами — так и нужно', { f: S.doc.format })}</div></div></div>`;
+    <div class="legend" style="max-width:${SW * k}px"><div class="keys"><span><i></i>${tr('разрез')}</span><span><i class="d"></i>${tr('сгибы')}</span></div><div class="note">${note}</div></div></div>`;
+}
+
+// Брошюра на виде «Лист»: все листы для домашней печати — лицо и оборот рядом, сгиб посередине
+function renderBookletSheets(sf) {
+  const bp = M.bookletPrint(S.doc), [SW, SH] = bp.size, [pw, ph] = bp.page;
+  const r = canvas.getBoundingClientRect();
+  const k = Math.max(0.5, Math.min((r.width - 80) / (SW * 2 + 12), (r.height - 90) / SH)); // лицо и оборот рядом
+  const pc = (v, of) => (v / of) * 100 + '%';
+  const sides = bp.sheets.map((p) => {
+    let g = '', slots = '', lines = '';
+    for (const c of p.cells) {
+      c.pages.forEach((pi, j) => {
+        const { items } = pageDL(S.doc, S.side, pi, { creep: true }), x = c.x + j * pw; // как в домашнем PDF
+        g += `<g transform="translate(${x} ${c.y})">${svgInner(items)}</g>`;
+        slots += `<div class="slot" data-goto="${pi}" style="left:${pc(x, SW)};top:${pc(c.y, SH)};width:${pc(pw, SW)};height:${pc(ph, SH)}"><span>${pi + 1}</span></div>`;
+      });
+      lines += `<line x1="${c.x + pw}" y1="${c.y}" x2="${c.x + pw}" y2="${c.y + ph}" stroke="#2b2b2b" stroke-width="0.25" stroke-dasharray="2 1"/>`;
+    }
+    for (let i = 1; i < bp.cols; i++) lines += `<line x1="${i * 2 * pw}" y1="0" x2="${i * 2 * pw}" y2="${SH}" stroke="#9a9a9a" stroke-width="0.25" stroke-dasharray="0.5 1"/>`;
+    for (let i = 1; i < bp.rows; i++) lines += `<line x1="0" y1="${i * ph}" x2="${SW}" y2="${i * ph}" stroke="#9a9a9a" stroke-width="0.25" stroke-dasharray="0.5 1"/>`;
+    return `<div class="bsheet"><div class="sheet" style="width:${px(SW * k)}px;height:${px(SH * k)}px;background:${S.doc.paper}">
+      <svg viewBox="0 0 ${SW} ${SH}" preserveAspectRatio="none" xml:space="preserve"><rect width="${SW}" height="${SH}" fill="${S.doc.paper}"/>${g}${lines}</svg>${slots}</div>
+      <div class="plabel">${tr('Лист {i}', { i: p.phys + 1 })} · ${p.back ? tr('оборот') : tr('лицо')}</div></div>`;
+  }).join('');
+  const edge = bp.flip === 'short' ? tr('по короткому краю') : tr('по длинному краю');
+  const note = bp.per > 1
+    ? tr('Брошюра {f}: печать на {p} с двух сторон, переворот {e} · разрезать по пунктиру на {k} части · сложить части стопкой по порядку — слева направо, сверху вниз, — согнуть и скрепить по сгибу',
+      { f: M.bookletSize(S.doc).name, p: bp.paper, e: edge, k: bp.per })
+    : tr('Брошюра {f}: печать на {p} с двух сторон, переворот {e} · сложить листы стопкой, согнуть и скрепить по сгибу', { f: M.bookletSize(S.doc).name, p: bp.paper, e: edge });
+  canvas.classList.add('scroll');
+  canvas.innerHTML = `<div class="bsheets">${sides}</div>
+    <div class="legend"><div class="keys"><span><i class="d"></i>${tr('сгиб')}</span>${bp.per > 1 ? `<span><i></i>${tr('разрез')}</span>` : ''}</div><div class="note">${note}</div></div>`;
 }
 
 function thumbHTML(si, pi, h) {
@@ -778,11 +923,48 @@ function sizeRect(f, L, w, h) {
   return M.canRect(f.page, L.sf, r, b.id) ? r : null;
 }
 
+// Выползание: сколько сдвигаем центральный лист при домашней печати
+function creepNote(d) {
+  const n = M.pageCount(d, 0), c = M.creepOf(d, 0, n / 2 - 1).toFixed(2).replace('.', ',');
+  return tr('Выползание: в PDF содержимое внутренних листов сдвигается к корешку, центрального — на {c} мм. Если типография делает компенсацию сама, предупредите её.', { c });
+}
+
+// Поле у корешка: подпись со значением и пометкой «авто»
+const gutterLabel = (d) => `${tr('Поле у корешка')} · +${String(M.gutterOf(d)).replace('.', ',')} ${tr('мм')}${d.gutter == null ? ' · ' + tr('авто') : ''}`;
+
+// Размер страницы брошюры и подсказка, как она печатается
+const bsizeSeg = (attr, cur) => `<div class="seg sm full bsizes">${Object.entries(M.BOOKLET_SIZES).filter(([k]) => k !== 'A7').map(([k, b]) =>
+  `<button ${attr}="${k}" class="${k === cur ? 'on' : ''}">${b.name}</button>`).join('')}</div>`;
+function bsizeNote(key) {
+  const b = M.BOOKLET_SIZES[key], per = b.cols * b.rows;
+  return per > 1 ? tr('Печать на {p}: {k} разворота на листе, потом разрезать', { p: b.paper, k: per }) : tr('Печать на {p}: один разворот на листе', { p: b.paper });
+}
+
+// Выбор шрифта: свой список, каждое название написано своим шрифтом (образцы грузятся при открытии)
+// шрифты по группам — список длинный, так в нём легче ориентироваться
+const FONT_CATS = [['sans', 'Гротески'], ['serif', 'Антиквы'], ['display', 'Акцидентные'], ['hand', 'Рукописные'], ['mono', 'Моноширинные']];
+
+function fontPick(role, cur) {
+  const fonts = fontList(), f = fonts.find((x) => x.id === cur) || fonts[0];
+  const item = (x) => `<button data-fp-role="${role}" data-fp-id="${x.id}" class="${x.id === f.id ? 'on' : ''}">
+      <span class="fp-name" data-fid="${x.id}" style="font-family:'zfp-${x.id}', 'UI'">${esc(x.name)}</span>
+      <small>${x.role === 'heading' ? tr('для заголовков') : tr('для текста')}</small></button>`;
+  const groups = FONT_CATS.map(([c, name]) => {
+    const fs = fonts.filter((x) => (x.cat || 'sans') === c);
+    return fs.length ? `<div class="fp-group">${tr(name)}</div>${fs.map(item).join('')}` : '';
+  }).join('');
+  previewFont(f.id).then(() => insp.querySelectorAll(`.fp-name[data-fid="${f.id}"]`).forEach((e) => e.classList.add('ok')));
+  return `<div class="fontpick" data-fontpick="${role}">
+    <button class="fp-cur"><span class="fp-name" data-fid="${f.id}" style="font-family:'zfp-${f.id}', 'UI'">${esc(f.name)}</span><i>▾</i></button>
+    <div class="fp-list" hidden>${groups}</div></div>`;
+}
+
 // Выключка: пиксельные иконки вместо подписей
 // у вертикальных блоков значки повёрнуты, как сам текст («влево» — строки от низа)
-const isVert = (b) => b.type === 'vheading' || b.type === 'vtext';
+const isVert = (b) => M.textAngle(b) !== 0;
+const alignRotation = b => isVert(b) ? 'data-vert="'+M.textAngle(b)+'"' : '';
 const alignUI = (b, opts, label = tr('Выключка')) =>
-  `<div class="fld"><label>${label}</label>${seg('data-set-align', opts.map((v) => [v, icon(v)]), b.align || 'left', isVert(b) ? 'data-vert' : '')}</div>`;
+  `<div class="fld"><label>${label}</label>${seg('data-set-align', opts.map((v) => [v, icon(v)]), b.align || 'left', alignRotation(b))}</div>`;
 
 // Прилипание краёв к соседним рядам/колонкам: край перешагивает промежуток сетки
 function exUI(f, L) {
@@ -832,15 +1014,92 @@ function knockUI(b) {
   const k = b.knock || '';
   return `${inkUI(b)}<div class="fld"><label>${tr('Выколотка')}</label>${seg('data-set-knock', [['', tr('Нет')], ['fit', tr('По тексту')], ['fill', tr('Весь блок')]], k)}</div>
     <div class="fld"><label>${k === 'fit' ? tr('Плашка прижата') : tr('Текст прижат')}</label>${seg('data-set-valign', isVert(b)
-      ? [['top', tr('Слева')], ['middle', tr('Центр')], ['bottom', tr('Справа')]] // повёрнутый: «верх» блока — его левый край
+      ? [['top', tr(M.textAngle(b)>0 ? 'Справа' : 'Слева')], ['middle', tr('Центр')], ['bottom', tr(M.textAngle(b)>0 ? 'Слева' : 'Справа')]]
       : [['top', tr('Верх')], ['middle', tr('Центр')], ['bottom', tr('Низ')]], b.valign || 'top')}</div>`;
 }
 
 // Метка начала раздела карусели свойств (на телефоне и планшете); на компьютере не видна
 const mark = (key) => `<i class="slide-mark" data-slide="${tr(key)}" data-ico="${key}" hidden></i>`;
 
+function headerAlignUI(current) {
+  const choices = [['inherit', 'Как в таблице'], ['left', 'Слева'], ['center', 'Центр'], ['right', 'Справа']];
+  const buttons = choices.map(([value, label]) => {
+    const active = value === current;
+    const name = esc(tr(label));
+    return `<button data-set-headeralign="${value}" class="${active ? 'on' : ''}" aria-pressed="${active}" aria-label="${name}" title="${name}">${icon(value)}</button>`;
+  });
+  return `<div class="fld"><label>${tr('Выключка заголовков')}</label><div class="seg sm full">${buttons.join('')}</div></div>`;
+}
+
+function lineWeightUI(b) {
+  const options = Object.keys(M.LINE_WEIGHTS).map(key => [key, key]);
+  return `<div class="fld"><label>${tr('Толщина линий')}</label>${seg('data-set-lineweight', options, b.lineweight ?? 'M')}</div>`;
+}
+
+function fieldPanel(b) {
+  const count = (prop, label) => `<label>${tr(label)}
+    <input type="number" inputmode="numeric" min="1" max="${M.FIELD_MAX}" step="1" data-field-count="${prop}" value="${b[prop]}"></label>`;
+  return `${mark('Поле')}<div class="fld"><label>${tr('Режим')}</label>${seg('data-set-pattern',
+    [['square', tr('Клетка')], ['hex', tr('Гексагон')]], b.pattern)}</div>
+    <div class="field-counts">${count('fieldrows', 'Ряды')}${count('fieldcols', 'Столбцы')}</div>
+    ${lineWeightUI(b)}${mark('Цвет')}${inkUI(b)}`;
+}
+
+function tablePanel(b) {
+  const rowButton = (axis, delta, label, disabled) =>
+    `<button data-table-axis="${axis}" data-delta="${delta}" ${disabled ? 'disabled' : ''}>${tr(label)}</button>`;
+  const cols = b.weights.length;
+  const cells = b.cells.map((row, r) => `<tr>${row.map((value, c) =>
+    `<td><textarea rows="2" aria-label="${tr('Ячейка {r}, {c}', { r: r + 1, c: c + 1 })}" data-cell="${r}:${c}">${esc(value)}</textarea></td>`).join('')}</tr>`).join('');
+  const widths = b.weights.map((weight, c) => `<th><label>${tr('Колонка {n}', { n: c + 1 })}
+    <select data-weight="${c}" aria-label="${tr('Доля ширины колонки {n}', { n: c + 1 })}">${[1, 2, 3, 4, 5].map(n =>
+      `<option value="${n}" ${n === weight ? 'selected' : ''}>×${n}</option>`).join('')}</select></label></th>`).join('');
+  const field = (label, prop, choices, current) =>
+    `<div class="fld"><label>${tr(label)}</label>${seg('data-set-' + prop, choices.map(([v, label]) => [v, tr(label)]), current)}</div>`;
+  const toggle = [[0, 'Нет'], [1, 'Да']];
+  return `${mark('Текст')}<div class="table-edit"><table><thead><tr>${widths}</tr></thead><tbody>${cells}</tbody></table></div>
+    <div class="btns">${rowButton('row', 1, '+ Строка')}${rowButton('row', -1, '− Строка', b.cells.length === 1)}</div>
+    <div class="btns">${rowButton('column', 1, '+ Столбец')}${rowButton('column', -1, '− Столбец', cols === 1)}</div>
+    ${mark('Заголовки')}
+    ${field('Строка заголовков', 'header', toggle, b.header)}
+    ${field('Первый столбец — заголовки', 'rowheader', toggle, b.rowheader ?? 0)}
+    ${b.header || b.rowheader ? field('Стиль заголовков', 'headerstyle', [['plain', 'Обычный'], ['bold', 'Жирный'], ['reverse', 'Выколотка']], b.headerstyle ?? 'bold') +
+      headerAlignUI(b.headeralign ?? 'inherit') : ''}
+    ${mark('Таблица')}
+    ${field('Линии таблицы', 'rules', [['grid', 'Сетка'], ['rows', 'По строкам'], ['none', 'Нет']], b.rules)}
+    ${field('Внешняя рамка', 'outline', [['auto', 'Авто'], ['open', 'Открытая'], ['closed', 'Замкнутая']], b.outline ?? 'auto')}
+    ${lineWeightUI(b)}
+    ${field('Стиль линии', 'rulepattern', [['solid', 'Сплошная'], ['dashed', 'Пунктир']], b.rulepattern ?? 'solid')}
+    ${mark('Вид')}
+    <div class="fld"><label>${tr('Кегль')}</label>${seg('data-set-size', [['small', tr('Мелкий')], ['body', tr('Основной')], ['large', tr('Крупный')]], b.size)}</div>
+    ${alignUI(b, ['left', 'center', 'right'])}${mark('Цвет')}${inkUI(b)}`;
+}
+
+function resizeTable(b, axis, delta) {
+  const rows = b.cells, columns = b.weights.length;
+  const byRow = axis === 'row';
+  if (delta < 0) {
+    if ((byRow ? rows.length : columns) <= 1) return;
+    const removed = byRow ? rows.at(-1) : rows.map(row => row.at(-1));
+    if (removed.some(Boolean) && !confirm(tr('Удалить заполненные ячейки?'))) return;
+  }
+  if (byRow) {
+    if (delta > 0) rows.push(Array(columns).fill(''));
+    else rows.pop();
+  } else if (delta > 0) {
+    b.weights.push(1);
+    rows.forEach(row => row.push(''));
+  } else {
+    b.weights.pop();
+    rows.forEach(row => row.pop());
+  }
+  commit(); renderAll();
+}
+
 function blockPanel(f) {
   const b = f.block, def = M.BLOCKS[b.type];
+  const rotation = () => `<div class="fld"><label>${tr('Поворот')}</label>${seg('data-set-orientation',
+    [['horizontal',tr('Без поворота')], ['vertical',tr('90° влево')], ['clockwise',tr('90° вправо')]], b.orientation || 'horizontal')}</div>`;
   const mT = mark('Текст'), mV = mark('Вид'), mC = mark('Цвет');
   const L = pageLayout(S.doc, f.si, f.pi);
   const wOpts = [], hOpts = [];
@@ -860,23 +1119,16 @@ function blockPanel(f) {
     ${b.asset && assets[b.asset] ? mark('Кадр') + zoomUI(b, S.info[b.id]?.img, `${P('zoom')} data-num`, 'fitImg') : ''}`;
   switch (b.type) {
     case 'heading':
-    case 'vheading':
       body = `${mT}<div class="fld"><label>${tr('Текст')}</label><textarea rows="3" ${P('text')}>${esc(b.text)}</textarea></div>
-        ${mV}<div class="fld"><label>${tr('Размер')}</label>${seg('data-set-size', [['S', 'S'], ['M', 'M'], ['L', 'L'], ['XL', 'XL']], b.size)}</div>
+        ${mV}${rotation()}<div class="fld"><label>${tr('Размер')}</label>${seg('data-set-size', [['S', 'S'], ['M', 'M'], ['L', 'L'], ['XL', 'XL']], b.size)}</div>
         ${alignUI(b, ['left', 'center', 'right'])}
-        ${mC}${knockUI(b)}`;
-      break;
-    case 'vtext':
-      body = `${mT}<div class="fld"><label>${tr('Текст')} <span class="colmeter" data-colmeter="0"></span></label>
-          <textarea rows="10" ${P('text')}>${esc(b.text || '')}</textarea></div>
-        ${mV}${alignUI(b, ['left', 'center', 'right', 'justify', 'force'])}
-        <div class="fld"><label>${tr('Кегль')}</label>${seg('data-set-size', [['small', tr('Мелкий')], ['body', tr('Основной')], ['large', tr('Крупный')]], b.size)}</div>
         ${mC}${knockUI(b)}`;
       break;
     case 'text':
     {
       // колонок не больше, чем влезает при ширине колонки от 16 мм
-      const bw = S.info[b.id]?.box.w ?? L.content.w;
+      const axis = isVert(b) ? 'h' : 'w';
+      const bw = S.info[b.id]?.box[axis] ?? L.content[axis];
       const colOk = (c) => (bw - L.g * (c - 1)) / c >= 16;
       const cols = Math.min(3, b.cols || 1);
       const zones = Array.from({ length: cols }, (_, c) => {
@@ -887,10 +1139,16 @@ function blockPanel(f) {
       }).join('');
       body = `${mT}<div class="fld"><label>${tr('Колонки')}</label>${seg('data-set-cols', [[1, tr('Одна'), false], [2, tr('Две'), !colOk(2)], [3, tr('Три'), !colOk(3)]], cols)}</div>
         ${zones}
-        ${mV}${alignUI(b, ['left', 'center', 'right', 'justify', 'force'])}
+        ${mV}${rotation()}${alignUI(b, ['left', 'center', 'right', 'justify', 'force'])}
         <div class="fld"><label>${tr('Кегль')}</label>${seg('data-set-size', [['small', tr('Мелкий')], ['body', tr('Основной')], ['large', tr('Крупный')]], b.size)}</div>
         ${mC}${knockUI(b)}`;
     }
+      break;
+    case 'field':
+      body = fieldPanel(b);
+      break;
+    case 'table':
+      body = tablePanel(b);
       break;
     case 'quote':
       body = `${mT}<div class="fld"><label>${tr('Цитата')}</label><textarea rows="4" ${P('text')}>${esc(b.text)}</textarea></div>
@@ -938,7 +1196,7 @@ function blockPanel(f) {
         })() : ''}`;
       break;
   }
-  const hasMeter = ['heading', 'text', 'quote', 'imagecap', 'qr', 'vheading', 'vtext'].includes(b.type);
+  const hasMeter = ['heading', 'text', 'quote', 'imagecap', 'qr'].includes(b.type);
   const size = `<div class="sec" data-part="size">${mark('Размер')}<div class="fld"><label>${tr('Ширина')}</label>${seg('data-size-w', wOpts, b.w)}</div>
       <div class="fld"><label>${tr('Высота')}</label>${seg('data-size-h', hOpts, b.h)}</div>
       ${exUI(f, L)}
@@ -948,24 +1206,6 @@ function blockPanel(f) {
   return `<div class="sec bhead"><div class="ihead">${icon(b.type)}<b>${tr(def.name)}</b><span class="grow"></span>
       <button data-act="dup" title="${tr('Дублировать (⌘D)')}">⧉</button><button data-act="del" title="${tr('Удалить (Del)')}">✕</button></div></div>
     ${touchMode() ? main + size : size + main}`;
-}
-
-// шрифты по группам — список длинный, так в нём легче ориентироваться
-const FONT_CATS = [['sans', 'Гротески'], ['serif', 'Антиквы'], ['display', 'Акцидентные'], ['hand', 'Рукописные'], ['mono', 'Моноширинные']];
-
-function fontPick(role, cur) {
-  const fonts = fontList(), f = fonts.find((x) => x.id === cur) || fonts[0];
-  const item = (x) => `<button data-fp-role="${role}" data-fp-id="${x.id}" class="${x.id === f.id ? 'on' : ''}">
-      <span class="fp-name" data-fid="${x.id}" style="font-family:'zfp-${x.id}', 'UI'">${esc(x.name)}</span>
-      <small>${x.role === 'heading' ? tr('для заголовков') : tr('для текста')}</small></button>`;
-  const groups = FONT_CATS.map(([c, name]) => {
-    const fs = fonts.filter((x) => (x.cat || 'sans') === c);
-    return fs.length ? `<div class="fp-group">${tr(name)}</div>${fs.map(item).join('')}` : '';
-  }).join('');
-  previewFont(f.id).then(() => insp.querySelectorAll(`.fp-name[data-fid="${f.id}"]`).forEach((e) => e.classList.add('ok')));
-  return `<div class="fontpick" data-fontpick="${role}">
-    <button class="fp-cur"><span class="fp-name" data-fid="${f.id}" style="font-family:'zfp-${f.id}', 'UI'">${esc(f.name)}</span><i>▾</i></button>
-    <div class="fp-list" hidden>${groups}</div></div>`;
 }
 
 function docPanel() {
@@ -979,7 +1219,7 @@ function docPanel() {
       const v = `${c}x${r}`;
       return `<option value="${v}" ${v === cur ? 'selected' : ''}>${c} × ${r}</option>`;
     }).join('');
-    const joined = M.coversJoined(d, S.side), cover = kind === 'zine' && M.isCover(S.page);
+    const joined = M.coversJoined(d, S.side), cover = kind !== 'poster' && M.isCover(d, S.side, S.page);
     const host = bgHost(), pair = M.pairOf(d, S.side, S.page);
     const bg = curBg() || {};
     const hasBg = bg.asset && assets[bg.asset];
@@ -990,7 +1230,7 @@ function docPanel() {
     pageSec = `<div class="sec">${mark('Страница')}<div class="ihead"><b>${M.pageLabel(d, S.side, S.page)}</b></div>
       <div class="btns"><button data-act="clearPage" ${L.boxes.length ? '' : 'disabled'}>${L.pair ? tr('Очистить разворот') : tr('Очистить страницу')}</button></div></div>
     <div class="sec"><div class="fld"><label>${tr('Сетка')}</label><select data-grid>${grids}</select></div>
-      ${kind === 'zine' ? `<div class="btns"><button data-act="gridAll">${tr('Применить ко всем страницам')}</button></div>` : ''}
+      ${kind !== 'poster' ? `<div class="btns"><button data-act="gridAll">${tr('Применить ко всем страницам')}</button></div>` : ''}
       ${M.pairOf(d, S.side, S.page) ? `<div class="fld"><label>${tr('Сетка разворота')}</label>${seg('data-spread-grid', [[0, tr('По страницам')], [1, tr('Общая')]], L.pair ? 1 : 0)}</div>
       ${L.pair ? `<div class="hint">${tr('Блоки можно тянуть через корешок — например, картинку на весь разворот. Текст на сгибе читается плохо, лучше оставлять его на одной странице.')}</div>` : ''}` : ''}</div>
     ${cover ? `<div class="sec"><div class="fld"><label>${tr('Обложки')}</label>${seg('data-join-covers', [[0, tr('Отдельно')], [1, tr('Вместе')]], joined ? 1 : 0)}</div>
@@ -1013,6 +1253,7 @@ function docPanel() {
       : ''}</div>`;
   }
   const anyPoster = d.sides.some((s) => s.type === 'poster');
+  const booklet = d.sides[0].type === 'booklet';
   const hf = d.hf;
   const hfRow = (k) => `<div class="row2">${['left', 'center', 'right'].map((p) =>
     `<input data-hf="${k}.${p}" value="${esc(hf[k][p])}" placeholder="${{ left: tr('слева'), center: tr('центр'), right: tr('справа') }[p]}" title="${tr('{n} номер · {nn} 01 · {N} всего · {title} название')}" ${hf[k].on ? '' : 'disabled'}>`).join('')}</div>`;
@@ -1020,9 +1261,22 @@ function docPanel() {
     ? `<div class="sec">${mark('Лист')}<div class="fld"><label>${tr('Название')}</label><input data-doc-title value="${esc(d.title)}"></div></div>` : '';
   return `${pageSec}${titleSec}
   <div class="sec">${mark('Лист')}<div class="lbl">${tr('Лист')}</div>
-    <div class="fld"><label>${tr('Формат')}</label>${seg('data-doc-format', [['A4', 'A4'], ['A3', 'A3'], ['Letter', 'Letter']], d.format)}</div>
+    ${booklet ? `<div class="fld"><label>${tr('Размер страницы')}${d.booklet === 'A7' ? ' · A7' : ''}</label>${bsizeSeg('data-doc-bsize', d.booklet)}
+      <div class="note">${bsizeNote(d.booklet)}</div></div>
+    <div class="fld"><label>${tr('Бумага, г/м²')}</label>${seg('data-doc-stock', Object.keys(M.STOCKS).map((k) => [k, k]), String(d.stock || 80))}</div>
+    <div class="fld"><label>${gutterLabel(d)}</label><input type="range" min="0" max="20" step="0.5" value="${M.gutterOf(d)}" data-gutter>
+      ${d.gutter != null ? `<div class="btns"><button data-act="gutterAuto">${tr('Авто')} · +${M.autoGutter(d)} ${tr('мм')}</button></div>` : ''}
+      <div class="note">${tr('Сетка отодвигается от сгиба: у скрепки страница раскрывается не до конца. На обложках поля симметричные')}</div></div>
+    <div class="note">${creepNote(d)}</div>
+    <div class="fld"><label>${tr('Страниц')} · ${M.pageCount(d, 0)}</label><div class="btns">
+      <button data-act="pagesDel" ${M.pageCount(d, 0) <= M.BOOKLET_PAGES.min ? 'disabled' : ''}>− 4</button>
+      <button data-act="pagesAdd" ${M.pageCount(d, 0) >= M.BOOKLET_PAGES.max ? 'disabled' : ''}>+ 4</button></div>
+      <div class="note">${tr('Новые страницы встают перед задней обложкой, при уменьшении убираются последние внутренние')}</div></div>`
+    : `<div class="fld"><label>${tr('Формат')}</label>${seg('data-doc-format', [['A4', 'A4'], ['A3', 'A3'], ['Letter', 'Letter']], d.format)}</div>
+    ${d.sides.some((s) => s.type === 'zine') ? `<div class="fld"><label>${tr('Страницы')}</label>${seg('data-doc-shape', [['classic', tr('Классические')], ['square', tr('Квадратные')]], d.shape === 'square' ? 'square' : 'classic')}
+      ${M.isSquare(d) ? `<div class="note">${tr('Квадрат {q} мм; нижняя полоса листа отрезается и выбрасывается', { q: +M.squareSide(d).toFixed(2) })}</div>` : ''}</div>` : ''}
     <div class="fld"><label>${tr('Сторона A')}</label>${seg('data-side-a', [['zine', tr('Зин')], ['poster', tr('Постер')]], d.sides[0].type)}</div>
-    <div class="fld"><label>${tr('Сторона B')}</label>${seg('data-side-b', [['none', tr('Пусто')], ['poster', tr('Постер')], ['zine', tr('Зин')]], d.sides[1].type)}</div>
+    <div class="fld"><label>${tr('Сторона B')}</label>${seg('data-side-b', [['none', tr('Пусто')], ['poster', tr('Постер')], ['zine', tr('Зин')]], d.sides[1].type)}</div>`}
     ${mark('Краски')}<div class="btns"><button data-act="randPalette" title="${tr('Бумага и три краски по правилам колористики')}">${tr('Случайная палитра')}</button></div>
     ${['ink', 'accent', 'meta'].map((k) => {
       const cur = d.colors[k].toLowerCase();
@@ -1036,7 +1290,7 @@ function docPanel() {
       `<button class="sw${d.paper.toLowerCase() === c ? ' on' : ''}" data-paper="${c}" title="${tr(n)}" style="background:${c}"></button>`).join('')}
       <label class="sw custom${M.PAPERS.some(([c]) => c === d.paper.toLowerCase()) ? '' : ' on'}" title="${tr('свой цвет')}" style="background:${d.paper}"><input type="color" value="${d.paper}" data-paper-custom></label></div></div>
     <label class="chk"><input type="checkbox" data-paperprint ${d.paperPrint ? '' : 'checked'}> ${tr('Цветная бумага: фон не печатать')}</label>
-    ${anyPoster ? `<div class="fld"><label>${tr('Ориентация постера')}</label>${seg('data-orient', [['portrait', tr('Книжная')], ['landscape', tr('Альбомная')]], (d.sides.find((s) => s.type === 'poster')).poster.orient)}</div>` : ''}
+    ${anyPoster && !M.isSquare(d) ? `<div class="fld"><label>${tr('Ориентация постера')}</label>${seg('data-orient', [['portrait', tr('Книжная')], ['landscape', tr('Альбомная')]], (d.sides.find((s) => s.type === 'poster')).poster.orient)}</div>` : ''}
   </div>
   <div class="sec">${mark('Шрифты')}<div class="lbl">${tr('Шрифты')}</div>
     <div class="fld"><label>${tr('Заголовки')}</label>${fontPick('heading', d.fonts.heading)}</div>
@@ -1208,6 +1462,16 @@ function act(a, el) {
       if (box) Object.assign(f.block, { zoom: +containZoom(f.block.asset, f.block.rot, box.w, box.h).toFixed(4), px: 0.5, py: 0.5 });
       commit(); renderAll();
     } break;
+    case 'gutterAuto': delete S.doc.gutter; commit(); renderAll(); break;
+    case 'pagesAdd': case 'pagesDel': {
+      const n = M.pageCount(S.doc, 0) + (a === 'pagesAdd' ? 4 : -4);
+      if (a === 'pagesDel') {
+        const s0 = S.doc.sides[0], gone = s0.pages.slice(n - 2, -1); // убираемые внутренние страницы
+        if (gone.some((p) => p.blocks.length || p.bg) && !confirm(tr('На убираемых страницах есть содержимое — удалить его?'))) break;
+      }
+      M.setBookletPages(S.doc, n);
+      fixPos(); commit(); renderAll();
+    } break;
     case 'fitQr': if (f?.block.qrimg) { f.block.qrzoom = +containZoom(f.block.qrimg, 0, 1, 1).toFixed(4); commit(); renderAll(); } break;
     case 'fitBg': { const bg = curBg(), box = bgBox(); if (bg) { Object.assign(bg, { zoom: +containZoom(bg.asset, bg.rot, box.w, box.h).toFixed(4), px: 0.5, py: 0.5 }); commit(); renderAll(); } } break;
     case 'rotImg': if (f) { f.block.rot = ((f.block.rot || 0) + 90) % 360; commit(); renderAll(); } break;
@@ -1239,7 +1503,7 @@ function act(a, el) {
     case 'rmImg': if (f) { f.block.asset = null; commit(); renderAll(); } break;
     case 'clearPage': M.getPage(S.doc, S.side, (M.spreadGridOf(S.doc, S.side, S.page) || [S.page])[0]).blocks = []; S.sel = null; commit(); renderAll(); break;
     case 'setB': S.doc.sides[1].type = el.dataset.val; commit(); renderAll(); break;
-    case 'new': if (confirm(tr('Начать новый пустой зин? Текущий будет заменён.'))) { S.doc = M.blankDoc(); S.sel = null; S.side = 0; S.page = 0; commit(); renderAll(); } break;
+    case 'new': openStart(); break; // выбор формата: зин из листа или брошюра
     case 'sample': if (confirm(tr('Загрузить пример? Текущий зин будет заменён.'))) loadSample(); break;
     case 'open': $('#fileZine').click(); break;
     case 'save': saveZine(); break;
@@ -1562,13 +1826,112 @@ canvas.addEventListener('pointerdown', (e) => {
   const { cx, cy } = cellOf(pageLayout(S.doc, si, pi), pg.getBoundingClientRect(), e);
   const b = f.block, label = tr(M.BLOCKS[b.type].name);
   const payload = { kind: 'move', id, gx: Math.max(0, Math.min(b.w - 1, cx - b.x)), gy: Math.max(0, Math.min(b.h - 1, cy - b.y)) };
-  if (S.sel === id && isImg && !e.target.classList.contains('grip')) return touchMode() ? holdOrPan(e, id, payload, label) : startPan(e, id);
+  const point = {x:e.clientX, y:e.clientY};
+  const targetKey = !e.target.closest('.grip') && keyAt(b,blk,point);
+  if (targetKey && !touchMode()) payload.click = () => editOnPage(f,targetKey,point);
+  if (copyBlocks.has(b.type) && touchMode()) {
+    const state = resumeCopy.get(b) || {positions:new Map()};
+    if (targetKey) state.key = targetKey;
+    state.objectAction = !targetKey && b.type==='qr' ? 'Ссылка' :
+      !targetKey && b.type==='imagecap' && !b.asset ? 'Картинка…' : null;
+    resumeCopy.set(b,state);
+    if (S.sel===id) retbar();
+  }
+  if (S.sel === id && isImg && !targetKey && !e.target.classList.contains('grip')) return touchMode() ? holdOrPan(e, id, payload, label) : startPan(e, id);
   if (S.sel !== id) { S.sel = id; S.page = p; S.side = si; renderAll(); }
   startDrag(e, payload, label, touchMode() ? 10 : 5);
 });
 
+const copyBlocks = new Set(['text','heading','quote','imagecap','qr','table']);
+const resumeCopy = new WeakMap();
+
+function copyKeys(b) {
+  if (b.type === 'table') return b.cells.flatMap((row,r) => row.map((_,c) => r+':'+c));
+  if (b.type === 'quote') return ['text','by'];
+  if (b.type === 'imagecap' || b.type === 'qr') return ['caption'];
+  return Array.from({length:b.type === 'text' ? b.cols || 1 : 1}, (_,c) => c ? 'text'+(c+1) : 'text');
+}
+
+function keyAt(b, element, point) {
+  if (!copyBlocks.has(b.type)) return null;
+  const info = S.info[b.id], box = element.getBoundingClientRect();
+  const x = (point.x-box.left)/box.width*info.box.w, y = (point.y-box.top)/box.height*info.box.h;
+  const hit = info.editAreas?.find(a => x >= a.x && x < a.x+a.w && y >= a.y && y < a.y+a.h);
+  if (hit) return hit.key;
+  if (b.type === 'table' || b.type === 'imagecap' || b.type === 'qr') return null;
+  if (b.type !== 'text') return 'text';
+  const keys = copyKeys(b), angle = M.textAngle(b);
+  const along = angle ? y/info.box.h : x/info.box.w;
+  const index = Math.floor((angle < 0 ? 1-along : along)*keys.length);
+  return keys[Math.max(0,Math.min(keys.length-1,index))];
+}
+
+function copyLabel(b,key) {
+  if (b.type === 'table') {
+    const [r,c] = key.split(':').map(Number);
+    return tr('Ячейка {r}, {c}',{r:r+1,c:c+1});
+  }
+  if (key === 'by') return tr('Автор');
+  if (key === 'caption') return tr('Подпись');
+  if (b.type === 'text' && b.cols>1) return tr('Колонка {n}',{n:Number(key.slice(4)) || 1});
+  return tr(M.BLOCKS[b.type].name);
+}
+
+function editOnPage(f, requested, point) {
+  const b = f?.block, anchor = canvas.querySelector('.blk.sel');
+  if (!anchor || anchor.dataset.id !== b?.id || !copyBlocks.has(b.type)) return;
+  closeInline();
+  const mobile = touchMode(), keys = copyKeys(b);
+  const memory = resumeCopy.get(b) || {positions:new Map()};
+  const key = [requested,memory.key].find(k=>keys.includes(k)) || keys[0];
+  memory.key = key; resumeCopy.set(b,memory);
+  const L = pageLayout(S.doc,f.si,f.pi);
+  function geometry() {
+    const anchor = canvas.querySelector('.blk.sel'), info = S.info[b.id];
+    if (anchor?.dataset.id !== b.id || !info) return null;
+    const box = anchor.getBoundingClientRect(), scale = box.width/info.box.w;
+    const col = b.type === 'text' ? keys.indexOf(key) : 0, columns = b.type === 'text' ? keys.length : 1;
+    const gap=L.g*scale, width=(box.width-gap*(columns-1))/columns;
+    const area=info.editAreas?.find(a=>a.key===key);
+    const rect=area ? {left:box.left+area.x*scale,top:box.top+area.y*scale,width:area.w*scale,height:Math.max(area.h*scale,18)} :
+      {left:box.left+col*(width+gap),top:box.top,width,height:box.height};
+    if (b.type==='quote' && key==='text' && info.editAreas?.length) {
+      rect.height=Math.max(18,info.editAreas[0].y*scale);
+    }
+    return { rect, scale, viewport: canvas.getBoundingClientRect(), page:anchor.closest('.page'), blockId:b.id,
+      handles:[...anchor.querySelectorAll('.rs')].map(handle=>handle.getBoundingClientRect()) };
+  }
+  const table=b.type==='table', heading=b.type==='heading', quote=b.type==='quote' && key==='text';
+  const [r,c]=table ? key.split(':').map(Number) : [];
+  const header=table && ((!r && b.header)||(!c && b.rowheader));
+  const reversed=header && b.headerstyle==='reverse' || b.knock;
+  const headline=heading || quote || header, font=S.doc.fonts[headline ? 'heading':'body'];
+  const st=heading ? L.T.h[b.size] || L.T.h.L : quote ? ({small:L.T.quoteS,large:L.T.quoteL}[b.size] || L.T.quote) :
+    key==='caption' || key==='by' ? L.T.small : L.T[b.size] || (table ? L.T.small : L.T.body);
+  const ink=S.doc.colors[b.color==='accent'?'accent':'ink'];
+  const source=table ? b.cells[r][c] : b[key] || '';
+  const field=()=>insp.querySelector(table ? '[data-cell="'+key+'"]' : '[data-prop="'+key+'"]');
+  const keyFont=fontKey(font,header && (b.headerstyle ?? 'bold')==='bold',false);
+  editColumn({geometry, markerEm:markerHeight(xHeight(keyFont),capHeight(keyFont)), source, point, mobile,
+    bold:heading || header && cssFont(keyFont).weight===700, angle:M.textAngle(b),
+    plain:table, lists:b.type==='text', single:key==='by',
+    paper:reversed ? ink : S.doc.paper, ink:reversed ? S.doc.paper : (key==='by'||key==='caption' ? S.doc.colors.meta || ink : ink),
+    font:'zf-'+font, fontSize:st.size, leading:st.lead,
+    align:header && b.headeralign && b.headeralign!=='inherit' ? b.headeralign : b.align || 'left',
+    label:copyLabel(b,key), t:tr, index:keys.indexOf(key), labels:keys.map(k=>copyLabel(b,k)),
+    switchTo:i=>editOnPage(f,keys[i]), position:mobile ? memory.positions.get(key) : null,
+    onInput(value) {
+      if (table) b.cells[r][c]=value; else b[key]=value;
+      const input=field(); if (input) input.value=value;
+      renderView(); commitSoon();
+    },
+    onClose(position) { if (mobile) memory.positions.set(key,position); commit(); }
+  });
+}
+
 canvas.addEventListener('dblclick', (e) => {
   if (!e.target.closest('.blk')) return;
+  if (!touchMode() && copyBlocks.has(sel()?.block.type)) return;
   if (isMobile()) openSheet('inspector');
   insp.querySelector('textarea, input:not([type=range])')?.focus();
 });
@@ -1695,6 +2058,12 @@ document.addEventListener('paste', (e) => {
 // ---------- инспектор: события ----------
 insp.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.dataset.cell !== undefined) {
+    const [r, c] = t.dataset.cell.split(':').map(Number);
+    sel().block.cells[r][c] = t.value;
+    renderView(); commitSoon();
+    return;
+  }
   if (t.dataset.prop) {
     const v = t.dataset.num !== undefined ? +t.value : t.value;
     setProp(t.dataset.prop, v, true);
@@ -1713,6 +2082,10 @@ insp.addEventListener('input', (e) => {
     if (t.dataset.bgprop === 'zoom') lab.textContent = `${tr('Масштаб')} · ${Math.round(t.value * 100)}%`;
     if (t.dataset.bgprop === 'blur') lab.textContent = `${tr('Блюр')} · ${(+t.value).toFixed(1)} ${tr('мм')}`;
     if (t.dataset.bgprop === 'grain') lab.textContent = `${tr('Зерно растра')} · ${(+t.value).toFixed(2)} ${tr('мм')}`;
+    renderView(); commitSoon();
+  } else if (t.dataset.gutter !== undefined) { // поле у корешка брошюры — вручную
+    S.doc.gutter = +t.value;
+    t.previousElementSibling.textContent = gutterLabel(S.doc);
     renderView(); commitSoon();
   } else if (t.dataset.inkCustom) {
     S.doc.colors[t.dataset.inkCustom] = t.value;
@@ -1790,6 +2163,17 @@ insp.addEventListener('keydown', (e) => {
 });
 
 insp.addEventListener('change', async (e) => {
+  if (e.target.dataset.fieldCount) {
+    const count = M.fieldCount(e.target.value);
+    e.target.value = count;
+    sel().block[e.target.dataset.fieldCount] = count;
+    commit(); renderView();
+    return;
+  }
+  if (e.target.dataset.weight !== undefined) {
+    sel().block.weights[+e.target.dataset.weight] = +e.target.value;
+    commit(); renderAll(); return;
+  }
   const t = e.target;
   if (t.dataset.font) {
     await ensureFont(t.value);
@@ -1838,6 +2222,7 @@ insp.addEventListener('click', async (e) => {
   const d = b.dataset;
   const num = (v) => (/^\d+(\.\d+)?$/.test(v) ? +v : v);
   const f = sel();
+  if (d.tableAxis && f) return resizeTable(f.block, d.tableAxis, +d.delta);
   if (d.sizeW && f) return setSize(+d.sizeW, f.block.h);
   if (d.sizeH && f) return setSize(f.block.w, +d.sizeH);
   if (d.ex && f) { // прилипание края: вкл/выкл
@@ -1857,7 +2242,8 @@ insp.addEventListener('click', async (e) => {
   if (d.joinCovers !== undefined) {
     const on = d.joinCovers === '1';
     // обложки врозь — сначала разбираем их общую сетку
-    if (!on && M.spreadGridOf(S.doc, S.side, 7) && !splitGrid([7, 0])) return;
+    const last = M.lastPage(S.doc, S.side);
+    if (!on && M.spreadGridOf(S.doc, S.side, last) && !splitGrid([last, 0])) return;
     side().joinCovers = on;
     commit(); renderAll(); return;
   }
@@ -1870,6 +2256,12 @@ insp.addEventListener('click', async (e) => {
     commit(); renderAll(); return;
   }
   if (d.paper) { S.doc.paper = d.paper; commit(); renderAll(); return; }
+  if (d.docStock) { S.doc.stock = +d.docStock; commit(); renderAll(); return; }
+  if (d.docBsize) { // брошюра: другой размер страницы — сетка и блоки остаются, меняется масштаб
+    S.doc.booklet = d.docBsize; S.doc.format = M.BOOKLET_SIZES[d.docBsize].paper;
+    commit(); renderAll(); return;
+  }
+  if (d.docShape) { M.setShape(S.doc, d.docShape === 'square' ? 'square' : undefined); if (!S.doc.shape) delete S.doc.shape; fixPos(); commit(); renderAll(); return; }
   if (d.docFormat) { S.doc.format = d.docFormat; }
   else if (d.sideA) { S.doc.sides[0].type = d.sideA; }
   else if (d.sideB) { S.doc.sides[1].type = d.sideB; if (d.sideB === 'none' && S.side === 1) S.side = 0; }
@@ -1966,7 +2358,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     nudge({ ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0, { ArrowUp: -1, ArrowDown: 1 }[e.key] || 0);
   }
-  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && side().type === 'zine') {
+  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && M.isPaged(S.doc, S.side)) {
     const s = spreadOf(S.page) + (e.key === 'ArrowLeft' ? -1 : 1);
     const sp = M.spreads(S.doc, S.side);
     if (s >= 0 && s < sp.length) { S.page = sp[s][0]; S.sel = null; renderAll(); }
@@ -2099,14 +2491,21 @@ async function loadDoc(doc) {
   renderAll();
 }
 
+async function loadEditionFile(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  const data = await response.json();
+  for (const [id, asset] of Object.entries(data.assets || {})) {
+    registerAsset(id, asset);
+    await store.set('asset:' + id, asset);
+  }
+  await loadDoc(M.normalize(data.doc));
+}
+
 // Пример — готовый зин из samples/<язык>.zine; если файл недоступен, собираем встроенный
 async function loadSample() {
   try {
-    const r = await fetch(`samples/${getLang()}.zine`);
-    if (!r.ok) throw new Error(r.status);
-    const data = await r.json();
-    for (const [id, a] of Object.entries(data.assets || {})) { registerAsset(id, a); store.set('asset:' + id, a); }
-    await loadDoc(M.normalize(data.doc));
+    await loadEditionFile(`samples/${getLang()}.zine`);
   } catch (err) {
     console.warn('sample file failed, using built-in', err);
     const id = makeSampleAsset();
@@ -2115,6 +2514,77 @@ async function loadSample() {
   }
   commit();
 }
+
+// ---------- стартовый экран: продолжить или новый проект нужного формата ----------
+const hasContent = (doc) => !!doc && doc.sides.some((s) =>
+  (s.pages || []).some((p) => p.blocks.length || p.bg) || s.poster?.blocks.length);
+const PIC = {
+  // пиксельные схемы: лист 4×2 с надрезом и сложенная брошюра со скрепками
+  sheet: `<svg viewBox="0 0 40 22" shape-rendering="crispEdges"><rect x="0.5" y="0.5" width="39" height="21" fill="#fff" stroke="#2b2b2b"/>
+    ${[10, 20, 30].map((x) => `<line x1="${x}" y1="1" x2="${x}" y2="21" stroke="#9a9a9a" stroke-dasharray="1 1"/>`).join('')}
+    <line x1="1" y1="11" x2="10" y2="11" stroke="#9a9a9a" stroke-dasharray="1 1"/><line x1="30" y1="11" x2="39" y2="11" stroke="#9a9a9a" stroke-dasharray="1 1"/>
+    <line x1="10" y1="11" x2="30" y2="11" stroke="#2b2b2b"/></svg>`,
+  booklet: `<svg viewBox="0 0 40 22" shape-rendering="crispEdges"><rect x="4.5" y="0.5" width="31" height="21" fill="#fff" stroke="#2b2b2b"/>
+    <rect x="6.5" y="2.5" width="11" height="17" fill="#e8e8e8"/><rect x="22.5" y="2.5" width="11" height="17" fill="#e8e8e8"/>
+    <line x1="20" y1="1" x2="20" y2="21" stroke="#2b2b2b" stroke-dasharray="1 1"/>
+    <rect x="19" y="5" width="2" height="3" fill="#2b2b2b"/><rect x="19" y="14" width="2" height="3" fill="#2b2b2b"/></svg>`,
+};
+function openStart() {
+  const d = S.doc, fmt = d?.format || M.blankDoc().format;
+  const what = d && (d.sides[0].type === 'booklet'
+    ? `${tr('брошюра')} ${M.bookletSize(d).name}, ${tr('{n} стр.', { n: M.pageCount(d, 0) })}`
+    : `${tr('зин из листа')} ${d.format}`);
+  $('#start').innerHTML = `<div class="st-box">
+    <div class="st-head"><span class="logo"><i></i>10 minute zine</span>${d ? `<button data-st-x title="${tr('Закрыть')}">✕</button>` : ''}</div>
+    ${hasContent(d) ? `<button class="st-cont" data-st-x><b>${tr('Продолжить')}</b><span>${esc(d.title)} · ${what}</span></button>` : ''}
+    <div class="st-cap">${tr('Новый проект')}</div>
+    <div class="st-cards">
+      <div class="st-card">${PIC.sheet}<b>${tr('Зин из одного листа')}</b>
+        <p>${tr('8 страниц на одном листе: распечатать, сложить, сделать один надрез. Можно добавить постер на обороте.')}</p>
+        <div class="fld"><label>${tr('Лист')}</label>${seg('data-st-fmt', [['A4', 'A4'], ['A3', 'A3'], ['Letter', 'Letter']], fmt)}</div>
+        <div class="fld"><label>${tr('Страницы')}</label>${seg('data-st-shape', [['classic', tr('Классические')], ['square', tr('Квадратные')]], 'classic')}</div>
+        <button class="primary" data-st-new="sheet">${tr('Создать зин')}</button></div>
+      <div class="st-card">${PIC.booklet}<b>${tr('Брошюра на скрепке')}</b>
+        <p>${tr('Многостраничное издание: листы складываются пополам и скрепляются по сгибу.')}</p>
+        <div class="fld"><label>${tr('Размер страницы')}</label>${bsizeSeg('data-st-bsize', 'A5')}
+          <div class="note" data-st-bnote>${bsizeNote('A5')}</div></div>
+        <div class="note">${tr('Начнём с {n} страниц — добавить можно в редакторе', { n: M.BOOKLET_PAGES.def })}</div>
+        <button class="primary" data-st-new="booklet">${tr('Создать брошюру')}</button></div>
+    </div>
+    <div class="st-foot"><button data-st-act="sample">${tr('Открыть пример')}</button><button data-st-act="open">${tr('Открыть файл .zine')}</button>
+      <span class="grow"></span><button class="st-install" data-st-act="install">${tr('Установить приложение')}</button></div>
+  </div>`;
+  $('#start').hidden = false;
+}
+// «Установить приложение»: браузер предлагает установку (Chrome, Edge) — показываем кнопку
+let installEv = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEv = e; document.body.classList.add('can-install'); });
+window.addEventListener('appinstalled', () => { installEv = null; document.body.classList.remove('can-install'); });
+const closeStart = () => { $('#start').hidden = true; $('#start').innerHTML = ''; };
+$('#start').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  for (const k of ['stFmt', 'stBsize', 'stShape']) if (b.dataset[k]) { // переключатели внутри карточки
+    b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    if (k === 'stBsize') $('[data-st-bnote]').textContent = bsizeNote(b.dataset.stBsize);
+    return;
+  }
+  if (b.dataset.stX !== undefined) return closeStart();
+  if (b.dataset.stAct === 'sample') { closeStart(); return loadSample(); }
+  if (b.dataset.stAct === 'open') { closeStart(); return $('#fileZine').click(); }
+  if (b.dataset.stAct === 'install') { installEv?.prompt(); return; }
+  const kind = b.dataset.stNew;
+  if (!kind) return;
+  if (hasContent(S.doc) && !confirm(tr('Текущий проект будет заменён. Если он нужен — сначала сохраните его в .zine. Продолжить?'))) return;
+  const card = b.closest('.st-card');
+  const fmt = card.querySelector('.seg .on').dataset[kind === 'booklet' ? 'stBsize' : 'stFmt'];
+  const doc = kind === 'booklet' ? M.blankBooklet(fmt) : { ...M.blankDoc(), format: fmt };
+  if (kind === 'sheet' && card.querySelector('[data-st-shape].on')?.dataset.stShape === 'square') doc.shape = 'square';
+  S.view = 'pages';
+  await loadDoc(doc);
+  commit(); closeStart();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#start').hidden && S.doc) closeStart(); });
 
 setOnReady(() => renderView());
 
@@ -2129,9 +2599,24 @@ initAnalytics();
     await loadDoc(doc);
     commit();
     $('#saved').textContent = tr('сохранено');
+  } else if (store.galleryCopy) {
+    try {
+      await loadEditionFile(editionFile(store.galleryCopy.id));
+      commit();
+    } catch (error) {
+      console.warn('Gallery copy unavailable', error);
+      await loadDoc(M.blankDoc());
+      toast(tr('Не удалось открыть копию из витрины'), true);
+    }
   } else {
     await loadSample();
   }
+  // офлайн-приложение (PWA): на сайте по https; не на itch (там чужой домен) и не на сервере
+  // разработки — разве что с ?sw, чтобы проверить
+  const sw = 'serviceWorker' in navigator && ((location.protocol === 'https:' && !/itch\.zone$/.test(location.hostname)) || /[?&]sw\b/.test(location.search));
+  if (sw) navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('offline mode unavailable', err));
+  // при запуске — выбор: продолжить или новый проект (для скриншотов и встраивания — ?nostart)
+  if (!store.galleryCopy && !/[?&]nostart\b/.test(location.search)) openStart();
   // на сенсорном экране один раз подсказываем главный жест
   try {
     if (touchMode() && !localStorage.getItem('zine-hint-draw')) {

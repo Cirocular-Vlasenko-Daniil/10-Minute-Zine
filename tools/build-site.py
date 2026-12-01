@@ -12,6 +12,7 @@
 import html, json, pathlib, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from edition_pages import build_editions, cover_stack, read_catalog
 import stamp as js_stamp  # метка версии в адресах модулей
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -192,12 +193,14 @@ def build():
     print(f"js version {JSV} · files updated: {js_stamp.apply(JSV)}")
     if not BOOSTY_URL:
         print("!! BOOSTY_URL не задан — кнопка поддержки ведёт на главную boosty.to")
+    covers = cover_stack(read_catalog(ROOT))
     for page in PAGES:
         src = (SRC / f"{page}.html").read_text(encoding="utf-8")
         for lang in LANGS:
             out = src
             for k, v in {
                 "{{LANG}}": lang,
+                "{{LIBRARY_COVERS}}": covers,
                 "{{HEAD}}": head(page, lang),
                 "{{HOME}}": PAGES["landing"]["path"][lang],
                 "{{LANG_SWITCH}}": lang_switch(page, lang),
@@ -235,6 +238,8 @@ def build():
                 for l2, p2 in paths.items():
                     sm.append(f'    <xhtml:link rel="alternate" hreflang="{l2}" href="{SITE}{p2}"/>')
             sm.append("  </url>")
+    for path in build_editions(ROOT, SITE, JSV):
+        sm.append(f"  <url><loc>{SITE}{path}</loc></url>")
     sm.append("</urlset>")
     (ROOT / "sitemap.xml").write_text("\n".join(sm) + "\n", encoding="utf-8")
     print("ok sitemap.xml")

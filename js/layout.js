@@ -1,12 +1,13 @@
+import { markerPath, markerHeight } from './bullets.js?v=407f23c4';
 // Движок вёрстки: документ -> список примитивов (display list) в мм.
 // Примитивы: text {x,y(базовая линия),s,key,size,fill} · rect · line · image · ph (заглушка, только редактор)
 
-import { PT, BLOCKS, pageSf, getPage, pairOf, spreadBgOf, spreadGridOf } from './model.js?v=1eb64202';
-import { t } from './i18n.js?v=1eb64202';
-import { W, fontKey, avgCharW, xHeight, capHeight } from './fonts.js?v=1eb64202';
-import { parseText, countChars } from './md.js?v=1eb64202';
-import { fitRect, assets } from './images.js?v=1eb64202';
-import { qrGrid, gridPath } from './qr.js?v=1eb64202';
+import { PT, BLOCKS, textAngle, lineWidth, pageSf, getPage, pairOf, spreadBgOf, spreadGridOf, isCover, pageCount, gutterOf, creepOf } from './model.js?v=407f23c4';
+import { t } from './i18n.js?v=407f23c4';
+import { W, fontKey, avgCharW, xHeight, capHeight } from './fonts.js?v=407f23c4';
+import { parseText, countChars } from './md.js?v=407f23c4';
+import { fitRect, assets } from './images.js?v=407f23c4';
+import { qrGrid, gridPath } from './qr.js?v=407f23c4';
 
 const INK = '#000000';
 const GRAY = '#6b6b6b';
@@ -27,17 +28,26 @@ export function typeScale(s) {
 
 // ---------- текст ----------
 
+// Слова строки. Пробелы, которые набрал человек, сохраняются: в начале строки — отступом перед
+// первым словом, между словами — один разделитель, остальные — частью следующего слова.
+// Табуляция — 4 пробела.
 function words(runs, keyOf) {
   const out = [];
-  let cur = null;
-  const flush = () => { if (cur?.length) out.push(cur); cur = null; };
+  let cur = null, pad = '', lineStart = true;
+  const flush = () => { if (cur?.length) { out.push(cur); lineStart = false; } cur = null; };
   for (const r of runs) {
-    if (r.br) { flush(); out.push('br'); continue; }
+    if (r.br) { flush(); out.push('br'); pad = ''; lineStart = true; continue; }
     const key = keyOf(r.b, r.i);
     for (const part of r.t.split(/(\s+)/)) {
       if (!part) continue;
-      if (/^\s+$/.test(part)) { flush(); continue; }
-      (cur ||= []).push({ key, t: part });
+      if (/^\s+$/.test(part)) {
+        const n = part.replace(/\t/g, '    ').length;
+        if (cur?.length || !lineStart) { flush(); pad += ' '.repeat(n - 1); } // первый — разделитель
+        else pad += ' '.repeat(n); // отступ в начале строки
+        continue;
+      }
+      (cur ||= []).push({ key, t: pad + part });
+      pad = '';
     }
   }
   flush();
@@ -106,7 +116,7 @@ export function layoutText(paras, o) {
       // пропуск перед абзацем: по строке на каждую пустую строку (Enter), иначе — обычный отступ абзаца
       ln.gap = li !== 0 ? 0 : p.blank ? p.blank * o.lead : pi > 0 && !listCont ? o.paraGap || 0 : 0;
       ln.lead0 = li === 0 && pi === 0 && p.blank > 0; // пустые строки в самом начале текста
-      if (li === 0 && p.kind !== 'p') ln.marker = p.kind === 'ol' ? p.num + '.' : 'sq';
+      if (li === 0 && p.kind !== 'p') ln.marker = p.kind === 'ol' ? p.num + '.' : (p.marker || 'sq');
       all.push(ln);
     });
   });
@@ -127,11 +137,12 @@ export function layoutText(paras, o) {
     const free = colW - ln.ind - ln.w;
     const x0 = cx + ln.ind + (o.align === 'center' ? free / 2 : o.align === 'right' ? free : 0);
     const base = y + xh;
-    if (ln.marker === 'sq') {
-      const q = o.size * 0.26;
-      items.push({ t: 'rect', x: cx + o.size * 0.08, y: base - xh / 2 - q / 2, w: q, h: q, fill: o.fill });
-    } else if (ln.marker) {
-      items.push({ t: 'text', x: cx, y: base, s: ln.marker, key: o.keyOf(false, false), size: o.size, fill: o.fill });
+    if (ln.marker) {
+      const key = o.keyOf(false, false);
+      const unit = markerHeight(xHeight(key), capHeight(key)) * o.size;
+      const d = markerPath(ln.marker, unit);
+      if (d) items.push({t:'path', x:cx + o.size * 0.08, y:base - unit, d, fill:o.fill});
+      else items.push({t:'text', x:cx, y:base, s:ln.marker, key, size:o.size, fill:o.fill});
     }
     // justify (по ширине): добор распределяем по межсловным пробелам; последнюю строку абзаца
     // и строку перед жёстким переносом не трогаем, как и строки с дырами больше кегля (переносов нет).
@@ -218,6 +229,104 @@ export const metaOf = (ctx) => ctx?.meta || GRAY;
 
 export const colText = (b, c) => (c === 0 ? b.text : b['text' + (c + 1)]) || '';
 
+// Rows follow wrapped cell content. A row that cannot fit is flagged, never
+// split across the next block. All three renderers consume the same primitives.
+function layoutTable(b, { w, h }, T, fonts, ink, paper, width) {
+  const style = T[b.size === 'body' || b.size === 'large' ? b.size : 'small'];
+  const total = b.weights.reduce((sum, weight) => sum + weight, 0);
+  const widths = b.weights.map(weight => w * weight / total);
+  const pad = style.size * 0.45;
+  const items = [];
+  const dash = b.rulepattern === 'dashed' ? [4 * width, 3 * width] : undefined;
+  const rule = (x1, y1, x2, y2) => items.push({ t: 'line', x1, y1, x2, y2, w: width, stroke: ink, dash });
+  const auto = !b.outline || b.outline === 'auto';
+  const horizontalEdge = b.outline === 'closed' || (auto && b.rules !== 'none');
+  const verticalEdge = b.outline === 'closed' || (auto && b.rules === 'grid');
+  const editAreas = [];
+  let y = 0, overflow = false;
+  for (const [r, row] of b.cells.entries()) {
+    const cells = row.map((value, c) => {
+      const header = (r === 0 && b.header) || (c === 0 && b.rowheader);
+      const reverse = header && b.headerstyle === 'reverse';
+      const key = fontKey(header ? fonts.heading : fonts.body, header && (b.headerstyle ?? 'bold') === 'bold', false);
+      const align = header && b.headeralign && b.headeralign !== 'inherit' ? b.headeralign : b.align;
+      const inner = Math.max(0, widths[c] - 2 * pad);
+      const paras = value.split('\n').map(text => ({ kind: 'p', runs: [{ t: text }] }));
+      const text = layoutText(paras, { ...style, w: inner, h: Infinity, keyOf: () => key, fill: reverse ? paper : ink, align });
+      return { ...text, key, reverse };
+    });
+    const rowHeight = Math.max(1, ...cells.map(cell => cell.lines)) * style.lead + 2 * pad;
+    const bottom = Math.min(h, y + rowHeight);
+    if (bottom < y + rowHeight - 0.001) overflow = true;
+    if (r > 0 && b.rules !== 'none') rule(0, y, w, y);
+    let x = 0;
+    for (const [c, cell] of cells.entries()) {
+      const { key } = cell;
+      editAreas.push({ key:r + ':' + c, x, y, w:widths[c], h:bottom-y });
+      if (cell.reverse) items.push({ t: 'rect', x, y, w: widths[c], h: bottom - y, fill: ink });
+      // layoutText aligns the x-height at the top; reserve room for capitals.
+      const top = y + pad + (capHeight(key) - xHeight(key)) * style.size;
+      for (const it of cell.items) {
+        if (top + it.y + style.size * 0.25 > bottom || W(key, it.s, style.size) > widths[c] - 2 * pad + 0.001) {
+          overflow = true;
+          continue;
+        }
+        items.push(shift(it, x + pad, top));
+      }
+      x += widths[c];
+    }
+    y = bottom;
+    if (y >= h - 0.001) {
+      overflow ||= r < b.cells.length - 1;
+      break;
+    }
+  }
+  if (horizontalEdge) { rule(0, 0, w, 0); rule(0, y, w, y); }
+  if (verticalEdge) { rule(0, 0, 0, y); rule(w, 0, w, y); }
+  if (b.rules === 'grid') {
+    let x = 0;
+    for (const cellWidth of widths.slice(0, -1)) { x += cellWidth; rule(x, 0, x, y); }
+  }
+  return { items, overflow, editAreas };
+}
+
+// Одна векторная сетка для редактора, превью листа, PNG и PDF.
+function layoutField(b, { w, h }, stroke, width) {
+  const rows = b.fieldrows, cols = b.fieldcols;
+  const hex = b.pattern === 'hex';
+  // Для гекса единица X — полширины, единица Y — полрадиуса.
+  const unitW = hex ? Math.sqrt(3) / 2 : 1;
+  const unitH = hex ? 0.5 : 1;
+  const nx = hex ? 2 * cols + Number(rows > 1) : cols;
+  const ny = hex ? 3 * rows + 1 : rows;
+  const scale = Math.min((w - width) / (nx * unitW), (h - width) / (ny * unitH));
+  if (scale <= 0) return { items: [], overflow: true };
+  const dx = unitW * scale, dy = unitH * scale;
+  const point = (x, y) => `${+(x * dx).toFixed(4)} ${+(y * dy).toFixed(4)}`;
+  const edges = [];
+  const edge = (x, y, xx, yy) => edges.push(`M${point(x, y)}L${point(xx, yy)}`);
+  if (!hex) {
+    for (let col = 0; col <= cols; col++) edge(col, 0, col, rows);
+    for (let row = 0; row <= rows; row++) edge(0, row, cols, row);
+  } else {
+    for (let r = 0; r < rows; r++) {
+      const offset = r % 2;
+      for (let c = 0; c < cols; c++) {
+        const x = 2 * c + offset, y = 3 * r;
+        // Слева и сверху общие рёбра уже нарисованы соседями.
+        if (c === 0) edge(x, y + 1, x, y + 3);
+        if (r === 0 || (!offset && c === 0)) edge(x, y + 1, x + 1, y);
+        if (r === 0 || (offset && c === cols - 1)) edge(x + 1, y, x + 2, y + 1);
+        edge(x + 2, y + 1, x + 2, y + 3);
+        edge(x + 2, y + 3, x + 1, y + 4);
+        edge(x + 1, y + 4, x, y + 3);
+      }
+    }
+  }
+  return { items: [{ t: 'path', x: (w - nx * dx) / 2, y: (h - ny * dy) / 2,
+    d: edges.join(''), stroke, width }], overflow: false };
+}
+
 // Возвращает {items, overflow, chars, cap, img, cols}
 export function buildBlock(b, box, ctx) {
   const { T, fonts, g, editor } = ctx;
@@ -229,16 +338,17 @@ export function buildBlock(b, box, ctx) {
   const { w, h } = box;
   const ph = (label) => (editor ? [{ t: 'ph', x: 0, y: 0, w, h, label }] : []);
 
+  const angle = textAngle(b);
+  if ((b.type === 'heading' || b.type === 'text') && angle) {
+    const flat = buildBlock({ ...b, orientation:'horizontal' }, { ...box, w:h, h:w }, ctx);
+    const clockwise = angle > 0;
+    const m = clockwise ? [0,1,-1,0,w,0] : [0,-1,1,0,0,h];
+    const editAreas = flat.editAreas?.map(a => ({
+      key:a.key, x:clockwise ? w-a.y-a.h : a.y, y:clockwise ? a.x : h-a.x-a.w, w:a.h, h:a.w
+    }));
+    return { ...flat, editAreas, items:[{ t:'group', m, items:flat.items }] };
+  }
   switch (b.type) {
-    case 'vheading':
-    case 'vtext': {
-      // вертикальный блок: вёрстка обычного заголовка/текста в поле, повёрнутом на бок (ширина — высота
-      // блока), затем поворот на 90° против часовой: (x, y) -> (y, H − x). Читается снизу вверх,
-      // строки — слева направо; выключка, выколотка, прижатие, счётчик знаков — как у горизонтальных
-      const flat = { ...b, type: b.type === 'vheading' ? 'heading' : 'text', cols: 1 };
-      const r = buildBlock(flat, { ...box, w: h, h: w }, ctx);
-      return { ...r, items: [{ t: 'group', m: [0, -1, 1, 0, 0, h], items: r.items }] };
-    }
     case 'heading': {
       const st = T.h[b.size] || T.h.L;
       const pad = b.knock ? g * 0.45 : 0;
@@ -255,11 +365,12 @@ export function buildBlock(b, box, ctx) {
       const colW = (iw - g * (cols - 1)) / cols;
       const o = { w: colW, h: ih, size: st.size, lead: st.lead, keyOf: bk, paraGap: st.lead * 0.5, indent: st.size * 1.7, align: b.align, fill: b.knock ? ctx.knockFill : C };
       const cap = capacity(bk(), st, colW, ih);
-      const items = [], phs = [], colInfo = [];
+      const items = [], phs = [], colInfo = [], editAreas = [];
       let used = 0;
       for (let c = 0; c < cols; c++) {
         const src = colText(b, c);
         const x0 = pad + c * (colW + g);
+        editAreas.push({ key:c ? 'text'+(c+1) : 'text', x:x0, y:pad, w:colW, h:ih });
         if (src.trim()) {
           const r = layoutText(parseText(src), o);
           r.items.forEach((it) => items.push(shift(it, x0, 0)));
@@ -271,11 +382,13 @@ export function buildBlock(b, box, ctx) {
         }
       }
       return {
-        items: frame(C, b, items, phs, used, w, h, pad), cols: colInfo,
+        items: frame(C, b, items, phs, used, w, h, pad), cols: colInfo, editAreas,
         overflow: colInfo.some((c) => c.overflow),
         chars: colInfo.reduce((a, c) => a + c.chars, 0), cap: cap * cols,
       };
     }
+    case 'table': return layoutTable(b, box, T, fonts, C, ctx.knockFill, lineWidth(b.lineweight, ctx.format));
+    case 'field': return layoutField(b, box, C, lineWidth(b.lineweight, ctx.format));
     case 'quote': {
       const st = b.size === 'small' ? T.quoteS : b.size === 'large' ? T.quoteL : T.quote, sm = T.small;
       const pad = b.knock ? g * 0.45 : 0; // внутренний отступ плашки выколотки
@@ -302,7 +415,10 @@ export function buildBlock(b, box, ctx) {
       const up = (capHeight(hr()) - xHeight(hr())) * st.size;
       if (used > 0) items.unshift({ t: 'rect', x: barX, y: -up, w: bar, h: used + up, fill: ink });
       const phs = b.text.trim() ? [] : ph(t('Цитата'));
-      return { items: frame(C, b, items, phs, used, w, h, pad), overflow: r.overflow, chars: countChars(b.text), cap: capacity(hr(), st, tw, ih - byH) };
+      const alignY = {middle:.5,bottom:1}[b.valign] || 0;
+      const byTop = Math.min(h - sm.lead, pad + Math.max(0, ih-used)*alignY + r.height);
+      const editAreas = [{key:'by', x:tx, y:b.by ? Math.max(0,byTop) : Math.max(0,h-sm.lead), w:tw, h:sm.lead}];
+      return { editAreas, items: frame(C, b, items, phs, used, w, h, pad), overflow: r.overflow, chars: countChars(b.text), cap: capacity(hr(), st, tw, ih - byH) };
     }
     case 'image':
     case 'imagecap': {
@@ -322,7 +438,8 @@ export function buildBlock(b, box, ctx) {
       const im = { t: 'image', x: 0, y: 0, w, h: Math.max(1, ih), asset: b.asset, zoom: b.zoom, px: b.px, py: b.py, filter: b.filter, grain: b.grain, invert: !!b.invert, color: C, rot: b.rot || 0, blend: b.filter !== 'dither' ? b.blend : undefined };
       if (b.asset && assets[b.asset]) items.unshift(invAfterMul(im));
       else if (editor) items.unshift({ t: 'ph', x: 0, y: 0, w, h: Math.max(1, ih), label: t('Перетащи картинку'), img: true });
-      return { items, overflow, chars, cap, img: im };
+      const editAreas = b.type === 'imagecap' ? [{key:'caption', x:0, y:Math.max(0,ih), w, h:h-Math.max(0,ih)}] : [];
+      return { items, overflow, chars, cap, img: im, editAreas };
     }
     case 'divider': {
       const y = h / 2, u = Math.max(0.6, g * 0.3);
@@ -380,9 +497,11 @@ export function buildBlock(b, box, ctx) {
         items.push({ t: 'path', x: qx + o, y: qy + o, d: gridPath(grid, u / grid.S), fill: ink });
       } else if (editor) items.push({ t: 'ph', x: qx, y: qy, w: side, h: side, label: 'QR' });
       const chars = countChars(b.caption || '');
-      if (!r) return { items, overflow: !!(b.caption || '').trim(), chars, cap: 0, stack: below };
+      const capY = below && !r ? (qry === 'bottom' ? 0 : Math.max(0,h-st.lead)) : Math.max(0,Math.min(cy,h-st.lead));
+      const editAreas = [{key:'caption', x:box.x, y:capY, w:box.w, h:Math.max(st.lead, Math.min(h-capY, box.h))}];
+      if (!r) return { editAreas, items, overflow: !!(b.caption || '').trim(), chars, cap: 0, stack: below };
       r.items.forEach((it) => items.push(shift(it, box.x, cy)));
-      return { items, overflow: r.overflow, chars, cap: capacity(bk(), st, box.w, box.h), stack: below };
+      return { editAreas, items, overflow: r.overflow, chars, cap: capacity(bk(), st, box.w, box.h), stack: below };
     }
   }
   return { items: [], overflow: false };
@@ -414,7 +533,9 @@ function spreadLayout(doc, si, pair) {
   const base = singleLayout(doc, si, pair[0]);
   const { content, colW, rowH, g, page } = base;
   const W = base.sf.w, c = base.sf.cols;
-  const X = (k) => (k >= c ? W : 0) + content.x + (k % c) * (colW + g);
+  // у правой полосы своё начало сетки: поле у корешка у неё слева, у левой — справа
+  const xR = singleLayout(doc, si, pair[1]).content.x;
+  const X = (k) => (k >= c ? W + xR : content.x) + (k % c) * (colW + g);
   const sf = { ...base.sf, w: W * 2, cols: c * 2, pageW: W, pageCols: c, maxBlocks: base.sf.maxBlocks * 2 };
   const rect = (r) => withEx({ x: X(r.x), y: content.y + r.y * (rowH + g), w: X(r.x + r.w - 1) + colW - X(r.x), h: r.h * rowH + (r.h - 1) * g }, r, sf,
     // промежутки по горизонтали в общей сетке разные: у корешка — поля обеих полос
@@ -442,13 +563,18 @@ function singleLayout(doc, si, pi) {
   const Tb = typeScale(sf.s);        // колонтитулы — одинаковые на всех полосах
   const g = T.body.lead;
   const m = sf.margin;
-  const inner = { x: m, y: m, w: sf.w - 2 * m, h: sf.h - 2 * m };
-  const zine = sf.kind === 'zine';
+  // поле у корешка (брошюра): сетка отодвигается от сгиба. Правые страницы (нечётные номера) —
+  // корешок слева, левые (чётные) — справа; внешнее поле не меняется.
+  // Обложки — без сдвига: их смотрят закрытыми, поля симметричные
+  const gut = sf.kind === 'booklet' && !isCover(doc, si, pi) ? Math.max(0, gutterOf(doc)) : 0;
+  const spineLeft = (pi + 1) % 2 === 1;
+  const inner = { x: m + (spineLeft ? gut : 0), y: m, w: sf.w - 2 * m - gut, h: sf.h - 2 * m };
+  const zine = sf.kind !== 'poster'; // многостраничное: зин или брошюра — с колонтитулами
   const hH = Tb.small.lead * 2;
   const top = zine && doc.hf.header.on ? hH : 0;
   const bot = zine && doc.hf.footer.on ? hH : 0;
   // обложки без колонтитулов: сетка того же размера, но по центру — место под колонтитулы делим поровну
-  const bare = zine && doc.hf.skipCovers && (pi === 0 || pi === 7);
+  const bare = zine && doc.hf.skipCovers && isCover(doc, si, pi);
   const content = { x: inner.x, y: inner.y + (bare ? (top + bot) / 2 : top), w: inner.w, h: inner.h - top - bot };
   const rowH = (content.h - (sf.rows - 1) * g) / sf.rows;
   const colW = (content.w - (sf.cols - 1) * g) / sf.cols;
@@ -483,14 +609,14 @@ export function cellAt(L, xm, ym) {
   return { cx: Math.max(0, Math.min(L.sf.cols - 1, c)), cy: Math.max(0, Math.min(L.sf.rows - 1, r)) };
 }
 
-function colontitles(doc, L, pi) {
+function colontitles(doc, L, pi, total) {
   const n = pi + 1;
-  if (doc.hf.skipCovers && (n === 1 || n === 8)) return [];
+  if (doc.hf.skipCovers && (n === 1 || n === total)) return [];
   const { Tb, inner } = L, st = Tb.small;
   const key = fontKey(doc.fonts.body, false, false);
   const fill = (tpl) => (tpl || '')
     .replace(/\{nn\}/g, String(n).padStart(2, '0')).replace(/\{n\}/g, n)
-    .replace(/\{N\}/g, 8).replace(/\{title\}/g, doc.title || '');
+    .replace(/\{N\}/g, total).replace(/\{title\}/g, doc.title || '');
   const items = [];
   const row = (cfg, base, ruleY) => {
     // зеркально: на левых полосах разворота (чётные номера) левая и правая части меняются местами,
@@ -524,14 +650,14 @@ function bleedItem(it, bl) {
   };
 }
 
-export function pageDL(doc, si, pi, { editor = false, print = false, bleed = null } = {}) {
+export function pageDL(doc, si, pi, { editor = false, print = false, bleed = null, creep = false } = {}) {
   const L = singleLayout(doc, si, pi); // геометрия самой полосы: фон, колонтитулы
   const pair = spreadGridOf(doc, si, pi);
   const E = pair ? spreadLayout(doc, si, pair) : L; // откуда берутся блоки
   const dx = pair && pi === pair[1] ? -L.sf.w : 0;  // правая полоса — вторая половина разворота
   // выколотый текст — цвета бумаги; при печати на цветной бумаге — белый, т. е. без краски
   const knockFill = print && !doc.paperPrint ? '#ffffff' : doc.paper || '#ffffff';
-  const ctx = { T: E.T, g: E.g, fonts: doc.fonts, editor, knockFill, ink: doc.colors.ink, accent: doc.colors.accent, meta: doc.colors.meta };
+  const ctx = { T: E.T, g: E.g, format: doc.format, fonts: doc.fonts, editor, knockFill, ink: doc.colors.ink, accent: doc.colors.accent, meta: doc.colors.meta };
   L.ctx = ctx;
   const items = [];
   const info = {};
@@ -559,16 +685,20 @@ export function pageDL(doc, si, pi, { editor = false, print = false, bleed = nul
     }
   }
   const W = L.sf.w;
+  // компенсация выползания (брошюра, домашняя печать): содержимое — к корешку, фон на месте
+  const cdx = creep && L.sf.kind === 'booklet' ? creepOf(doc, si, pi) * ((pi + 1) % 2 ? -1 : 1) : 0;
   for (const bx of E.boxes) {
     const r = buildBlock(bx.b, bx, ctx);
-    info[bx.b.id] = { chars: r.chars, cap: r.cap, overflow: r.overflow, img: r.img, cols: r.cols, stack: r.stack, box: bx };
-    const x0 = bx.x + dx;
+    info[bx.b.id] = { chars: r.chars, cap: r.cap, overflow: r.overflow, img: r.img, cols: r.cols, stack: r.stack, editAreas:r.editAreas, box: bx };
+    const x0 = bx.x + dx + cdx;
     if (x0 >= W || x0 + bx.w <= 0) continue; // блок целиком на другой полосе разворота
     const its = r.items.map((it) => shift(it, x0, bx.y));
     // блок через корешок: каждая полоса рисует свою часть, обрезая по своему краю
-    if (x0 < 0 || x0 + bx.w > W) items.push({ t: 'group', clip: { x: 0, y: 0, w: W, h: L.sf.h }, items: its });
-    else items.push(...its);
+    const target = editor ? [] : items;
+    if (editor) items.push({ t:'editorBlock', id:bx.b.id, items:target });
+    if (x0 < 0 || x0 + bx.w > W) target.push({ t: 'group', clip: { x: 0, y: 0, w: W, h: L.sf.h }, items: its });
+    else target.push(...its);
   }
-  if (L.sf.kind === 'zine') items.push(...colontitles(doc, L, pi));
+  if (L.sf.kind !== 'poster') items.push(...colontitles(doc, L, pi, pageCount(doc, si)).map((it) => (cdx ? shift(it, cdx, 0) : it)));
   return { L, E, items, info };
 }

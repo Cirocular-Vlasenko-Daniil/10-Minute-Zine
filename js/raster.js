@@ -2,11 +2,11 @@
 // Рисует тот же display list, что SVG-редактор и PDF, только на canvas: текст — теми же
 // шрифтами (они уже подключены через FontFace), картинки — с теми же фильтрами и наложениями.
 
-import { pageDL } from './layout.js?v=1eb64202';
-import { cssFont } from './fonts.js?v=1eb64202';
-import { imageCanvas, silhouette, ensureLoaded } from './images.js?v=1eb64202';
-import { pageCount, surface } from './model.js?v=1eb64202';
-import { zip } from './zip.js?v=1eb64202';
+import { pageDL } from './layout.js?v=407f23c4';
+import { cssFont } from './fonts.js?v=407f23c4';
+import { imageCanvas, silhouette, ensureLoaded } from './images.js?v=407f23c4';
+import { pageCount, surface } from './model.js?v=407f23c4';
+import { zip } from './zip.js?v=407f23c4';
 
 function draw(x, items, k) {
   for (const it of items) {
@@ -31,8 +31,11 @@ function draw(x, items, k) {
         break;
       case 'path':
         x.translate(it.x, it.y);
-        x.fillStyle = it.fill;
-        x.fill(new Path2D(it.d));
+        if (it.stroke) {
+          x.strokeStyle = it.stroke; x.lineWidth = it.width; x.stroke(new Path2D(it.d));
+        } else {
+          x.fillStyle = it.fill; x.fill(new Path2D(it.d));
+        }
         break;
       case 'image': {
         const c = imageCanvas(it, k);

@@ -19,6 +19,7 @@ export async function initFonts() {
 }
 
 export const fontList = () => list;
+
 // Образец для выбора шрифта: только прямое начертание (жирное — если прямого нет), без метрик для PDF —
 // чтобы название в списке было написано самим шрифтом. Семейство 'zfp-<id>'.
 const previews = new Map();

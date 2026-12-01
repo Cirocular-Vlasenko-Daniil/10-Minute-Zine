@@ -7,6 +7,7 @@
 <header class="bar">
   <a class="logo" href="{{HOME}}"><i></i>10 minute zine</a>
   <div class="bar-right">
+    <a href="/library.html" data-i18n>Витрина зинов</a>
     {{LANG_SWITCH}}
     <a class="bar-cta" href="/editor.html" data-i18n>Сделать зин →</a>
   </div>
@@ -35,6 +36,26 @@
       <li><b data-i18n>Распечатай</b><span data-i18n>Обычный принтер, A4 или US Letter, масштаб 100%. Или отнеси файл в типографию.</span></li>
       <li><b data-i18n>Сложи</b><span data-i18n>Три сгиба и один разрез — и в руках восьмистраничный зин.</span></li>
     </ol>
+    <a class="library-feature" href="/library.html">
+      <div class="library-copy">
+        <h3 class="library-title" data-i18n><span>Витрина</span> <em>зинов</em></h3>
+        <p data-i18n>Полистай авторские зины или открой копию в редакторе, чтобы посмотреть, как собраны страницы.</p>
+        <span class="library-link"><span data-i18n>Открыть витрину</span> <span aria-hidden="true">→</span></span>
+      </div>
+      {{LIBRARY_COVERS}}
+    </a>
+    <script>
+      {
+        const stack = document.querySelector('.library-pages');
+        const pool = stack.dataset.covers.split(' ');
+        for (const [i, cover] of [...stack.children].entries()) {
+          const pick = i + Math.floor(Math.random() * (pool.length - i));
+          [pool[i], pool[pick]] = [pool[pick], pool[i]];
+          const src = '/library/' + pool[i] + '/1.webp';
+          if (cover.getAttribute('src') !== src) cover.src = src;
+        }
+      }
+    </script>
   </section>
 
   <section class="fold" id="fold">
@@ -80,9 +101,10 @@
   <section class="faq">
     <h2>FAQ</h2>
     <dl>
+      <div><dt data-i18n>Что такое зин?</dt><dd data-i18n>Зин — это небольшое самодельное издание. В нём можно опубликовать комикс, стихи, фотографии или правила игры. Один из самых простых форматов — книжка на восемь страниц из одного листа бумаги с одним разрезом.</dd></div>
       <div><dt data-i18n>Как сделать зин онлайн бесплатно?</dt><dd data-i18n>Открой редактор — ничего не нужно устанавливать и регистрироваться. Добавь заголовки, текст и картинки в готовые блоки, скачай PDF для печати, распечатай, сложи и разрежь. Весь зин — примерно десять минут.</dd></div>
-      <div><dt data-i18n>Что такое зин из одного листа?</dt><dd data-i18n>Маленькая книжка на восемь страниц, сложенная из одного листа бумаги с одним разрезом. Классический формат для самодельных журналов, комиксов и листовок.</dd></div>
       <div><dt data-i18n>Какой нужен размер бумаги?</dt><dd data-i18n>A4 или US Letter — для карманного зина, A3 — если нужны страницы крупнее. Редактор сам разложит страницы на листе.</dd></div>
+      <div><dt data-i18n>Можно ли сделать зин для настольной ролевой игры (НРИ)?</dt><dd data-i18n>Конечно! Зин из одного листа отлично подходит для игровых материалов: коротких приключений, таблиц случайных событий, карт подземелий, описаний локаций и памяток для игроков. Добавь нужные элементы в редакторе, скачай PDF и распечатай — получится компактный игровой буклет, который удобно взять с собой за стол.</dd></div>
       <div><dt data-i18n>Можно распечатать дома?</dt><dd data-i18n>Да, подойдёт любой принтер. Поля сделаны с запасом для принтеров, которые не печатают до края. Печатай в масштабе 100%.</dd></div>
       <div><dt data-i18n>Это бесплатно? Нужна регистрация?</dt><dd data-i18n>Бесплатно, без регистрации и без рекламы. Зин хранится в твоём браузере, на сервер ничего не загружается.</dd></div>
     </dl>
@@ -108,7 +130,7 @@
 
 <footer class="foot">
   <span>10 minute zine</span>
-  <span><a href="#support" data-i18n>Поддержать</a> · <span data-i18n>Анонимная статистика без cookie</span> · <a href="/LICENSES.md" data-i18n>Лицензии</a></span>
+  <span><a href="{{BOOSTY_URL}}" rel="noopener" data-i18n>Поддержать</a> · <span data-i18n>Анонимная статистика без cookie</span> · <a href="/LICENSES.md" data-i18n>Лицензии</a></span>
 </footer>
 {{SCRIPTS}}
 </body>

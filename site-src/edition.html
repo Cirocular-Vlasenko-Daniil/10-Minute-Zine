@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="$lang">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>$title — 10 minute zine</title>
+  <meta name="description" content="$description">
+  <link rel="canonical" href="$canonical">
+  <link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/css/landing.css?v=$version">
+  <link rel="stylesheet" href="/css/showcase.css?v=$version">
+</head>
+<body>
+<header class="bar"><a class="logo" href="$home"><i></i>10 minute zine</a><a href="/library.html">$library</a></header>
+<main class="edition">
+  <article>
+    <header class="edition-intro">
+      <img src="1.webp" width="680" height="962" alt="">
+      <div><h1>$title</h1>$credit<p>$description</p>
+        <div class="actions"><a class="edition-read" href="/library.html?read=$id">$read →</a><a href="/editor.html?edition=$id">$edit ↗</a></div>
+      </div>
+    </header>
+    <details><summary>$text_label</summary>$transcript</details>
+  </article>
+</main>
+</body></html>
