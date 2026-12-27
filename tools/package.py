@@ -15,7 +15,7 @@ OUT = DIST / "10minutezine"
 
 FILES = ["index.html", "editor.html", "library.html", "showcase.html", "contact.html", "404.html", "favicon.svg", "favicon-32.png", "manifest.webmanifest",
          "apple-touch-icon.png", "sitemap.xml", "robots.txt", "LICENSES.md"]
-DIRS = ["library", "ru", "css", "js", "fonts", "vendor", "img", "samples"]
+DIRS = ["agents", "library", "ru", "css", "js", "fonts", "vendor", "img", "samples"]
 SKIP = {".DS_Store"}
 
 # Кэш: HTML и данные примера — всегда свежие; JS/CSS — навсегда (в адресе метка версии ?v=…);

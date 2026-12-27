@@ -227,7 +227,7 @@ def build():
     (ROOT / "404.html").write_text(js_stamp.CSS_LINK.sub(rf"\1?v={JSV}\3", (SRC / "404.html").read_text(encoding="utf-8")), encoding="utf-8")
     print("ok 404.html")
 
-    urls = [(PAGES[p]["path"], p) for p in PAGES] + [({"en": "/editor.html"}, "editor")]
+    urls = [(PAGES[p]["path"], p) for p in PAGES] + [({"en": "/editor.html"}, "editor"), ({"en": "/agents/"}, "agents")]
     sm = ['<?xml version="1.0" encoding="UTF-8"?>',
           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
     for paths, _ in urls:
