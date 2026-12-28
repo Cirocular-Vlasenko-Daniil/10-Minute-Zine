@@ -26,7 +26,7 @@ function image(it) {
       ? `<image href="${url}" ${box} preserveAspectRatio="none" image-rendering="optimizeSpeed" style="image-rendering:pixelated"/>`
       : `<rect ${box} fill="#eee"/>`;
   }
-  if (it.blur > 0) {
+  if (it.blur > 0 || it.vignette > 0) {
     const url = blurURL(it);
     return url ? `<image href="${url}" ${box} preserveAspectRatio="none"/>` : `<rect ${box} fill="#eee"/>`;
   }

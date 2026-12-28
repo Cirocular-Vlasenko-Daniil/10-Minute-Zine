@@ -376,6 +376,11 @@ function migratePage(page) {
       }
       delete b.rulewidth;
     }
+    if ((b.type === 'image' || b.type === 'imagecap') && b.vignette !== undefined) {
+      b.vignette = typeof b.vignette === 'number' && Number.isFinite(b.vignette)
+        ? Math.max(0, Math.min(1, b.vignette))
+        : 0;
+    }
     if (b.type !== 'table') continue;
     const rows = Array.isArray(b.cells) && b.cells.length ? b.cells : [['']];
     const cols = rows.reduce((max, row) => Math.max(max, Array.isArray(row) ? row.length : 0), 1);
