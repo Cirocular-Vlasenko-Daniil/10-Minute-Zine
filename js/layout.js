@@ -435,7 +435,7 @@ export function buildBlock(b, box, ctx) {
         chars = countChars(b.caption || '');
         cap = capacity(bk(), sm, w, maxL * sm.lead);
       }
-      const im = { t: 'image', x: 0, y: 0, w, h: Math.max(1, ih), asset: b.asset, zoom: b.zoom, px: b.px, py: b.py, filter: b.filter, grain: b.grain, invert: !!b.invert, color: C, rot: b.rot || 0, blend: b.filter !== 'dither' ? b.blend : undefined };
+      const im = { t: 'image', x: 0, y: 0, w, h: Math.max(1, ih), asset: b.asset, zoom: b.zoom, px: b.px, py: b.py, filter: b.filter, grain: b.grain, vignette: b.vignette, invert: !!b.invert, color: C, rot: b.rot || 0, blend: b.filter !== 'dither' ? b.blend : undefined };
       if (b.asset && assets[b.asset]) items.unshift(invAfterMul(im));
       else if (editor) items.unshift({ t: 'ph', x: 0, y: 0, w, h: Math.max(1, ih), label: t('Перетащи картинку'), img: true });
       const editAreas = b.type === 'imagecap' ? [{key:'caption', x:0, y:Math.max(0,ih), w, h:h-Math.max(0,ih)}] : [];

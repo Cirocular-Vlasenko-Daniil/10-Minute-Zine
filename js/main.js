@@ -1116,6 +1116,7 @@ function blockPanel(f) {
     ${b.filter === 'dither' ? inkUI(b) : ''}
     ${b.filter === 'dither' || b.filter === 'gray' ? `<div class="fld"><label>${tr('Инверсия')}</label>${seg('data-set-invert', [[0, tr('Обычный')], [1, tr('Инверсия')]], b.invert ? 1 : 0)}</div>` : ''}
     ${b.filter === 'dither' ? `<div class="fld"><label>${tr('Зерно растра')} · ${b.grain.toFixed(2)} ${tr('мм')}</label><input type="range" min="0.15" max="1.2" step="0.05" value="${b.grain}" ${P('grain')} data-num></div>` : ''}
+    <div class="fld"><label>${tr('Виньетка')} · ${Math.round((b.vignette || 0) * 100)}%</label><input type="range" min="0" max="1" step="0.05" value="${b.vignette || 0}" ${P('vignette')} data-num aria-label="${tr('Виньетка')}"></div>
     ${b.asset && assets[b.asset] ? mark('Кадр') + zoomUI(b, S.info[b.id]?.img, `${P('zoom')} data-num`, 'fitImg') : ''}`;
   switch (b.type) {
     case 'heading':
@@ -2071,6 +2072,7 @@ insp.addEventListener('input', (e) => {
       const lab = t.previousElementSibling;
       if (t.dataset.prop === 'zoom') lab.textContent = `${tr('Масштаб')} · ${Math.round(v * 100)}%`;
       if (t.dataset.prop === 'grain') lab.textContent = `${tr('Зерно растра')} · ${v.toFixed(2)} ${tr('мм')}`;
+      if (t.dataset.prop === 'vignette') lab.textContent = `${tr('Виньетка')} · ${Math.round(v * 100)}%`;
       if (t.dataset.prop === 'qrsize') lab.textContent = `${tr('Размер области')} · ${Math.round(v * 100)}%`;
       if (t.dataset.prop === 'qrzoom') lab.textContent = `${tr('Масштаб картинки')} · ${Math.round(v * 100)}%`;
     }
